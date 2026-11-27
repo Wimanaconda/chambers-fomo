@@ -59,9 +59,9 @@ The popup is drawn as the Chambers of Xeric reward chest window, using the game'
 - **Click to close** (on by default): any click on the game closes the popup at once. The click still goes through to the game.
 - **Common loot:** the chest shows the two items with their quantities for 2 seconds (configurable), quietly. The next roll replaces it, a purple cuts it short, and it never blocks clicks. Turn off "Common loot chest" to hide it.
 
-## Rare items
+## Rare item popups
 
-The **Rare items** settings section has a toggle for each rare drop: Twisted bow, Kodai insignia, Elder maul, Dragon claws, Ancestral pieces, Dinh's bulwark, Dragon hunter crossbow, Twisted buckler, each prayer scroll, Olmlet, and the Challenge Mode dust and kit.
+The **Rare item popups** settings section has a "Celebrate" toggle for each rare drop: Twisted bow, Kodai insignia, Elder maul, Dragon claws, Ancestral pieces, Dinh's bulwark, Dragon hunter crossbow, Twisted buckler, each prayer scroll, Olmlet, and the Challenge Mode dust and kit.
 
 A turned-off item still drops at its real rate and still counts in your stats and GP left behind, so the odds stay honest. It just gets no fanfare: it shows in the quiet chest like common loot, with no glow, sound or chat message.
 

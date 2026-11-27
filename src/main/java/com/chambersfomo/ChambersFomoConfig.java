@@ -30,8 +30,8 @@ public interface ChambersFomoConfig extends Config
 	String popupSection = "popup";
 
 	@ConfigSection(
-		name = "Rare items",
-		description = "Which rare items get the full purple popup. A turned-off item still drops and still counts, it just shows in the quiet chest instead.",
+		name = "Rare item popups",
+		description = "Choose which rare items get the big glowing popup, sound and chat message. Unticked items still drop at their real rate and still count in your stats, but only show in the small quiet chest.",
 		position = 2,
 		closedByDefault = true
 	)
@@ -200,8 +200,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareTwistedBow",
-		name = "Twisted bow",
-		description = "The big one. Turning this off is a cry for help.",
+		name = "Celebrate Twisted bow",
+		description = "On: a Twisted bow gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. The big one. Turning this off is a cry for help.",
 		section = rareSection,
 		position = 0
 	)
@@ -212,8 +212,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareKodai",
-		name = "Kodai insignia",
-		description = "The mage weapon piece.",
+		name = "Celebrate Kodai insignia",
+		description = "On: a Kodai insignia gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. The mage weapon piece.",
 		section = rareSection,
 		position = 1
 	)
@@ -224,8 +224,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareElderMaul",
-		name = "Elder maul",
-		description = "Big hammer, bigger regret.",
+		name = "Celebrate Elder maul",
+		description = "On: an Elder maul gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Big hammer, bigger regret.",
 		section = rareSection,
 		position = 2
 	)
@@ -236,8 +236,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareDragonClaws",
-		name = "Dragon claws",
-		description = "Spec, spec, gone.",
+		name = "Celebrate Dragon claws",
+		description = "On: Dragon claws gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Spec, spec, gone.",
 		section = rareSection,
 		position = 3
 	)
@@ -248,8 +248,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareAncestral",
-		name = "Ancestral pieces",
-		description = "Hat, robe top and robe bottom.",
+		name = "Celebrate Ancestral",
+		description = "On: an Ancestral hat, robe top or robe bottom gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Hat, robe top and robe bottom.",
 		section = rareSection,
 		position = 4
 	)
@@ -260,8 +260,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareBulwark",
-		name = "Dinh's bulwark",
-		description = "For the tanks among us.",
+		name = "Celebrate Dinh's bulwark",
+		description = "On: a Dinh's bulwark gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. For the tanks among us.",
 		section = rareSection,
 		position = 5
 	)
@@ -272,8 +272,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareDhcb",
-		name = "Dragon hunter crossbow",
-		description = "Dragons everywhere breathe a sigh of relief.",
+		name = "Celebrate DHCB",
+		description = "On: a Dragon hunter crossbow gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Dragons everywhere breathe a sigh of relief.",
 		section = rareSection,
 		position = 6
 	)
@@ -284,8 +284,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareBuckler",
-		name = "Twisted buckler",
-		description = "A shield made of regret.",
+		name = "Celebrate Twisted buckler",
+		description = "On: a Twisted buckler gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. A shield made of regret.",
 		section = rareSection,
 		position = 7
 	)
@@ -296,8 +296,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareDexScroll",
-		name = "Dexterous prayer scroll",
-		description = "Rigour. Technically purple.",
+		name = "Celebrate Dex scroll",
+		description = "On: a Dexterous prayer scroll gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Rigour. Technically purple.",
 		section = rareSection,
 		position = 8
 	)
@@ -308,8 +308,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareArcaneScroll",
-		name = "Arcane prayer scroll",
-		description = "Augury. Also technically purple.",
+		name = "Celebrate Arcane scroll",
+		description = "On: an Arcane prayer scroll gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Augury. Also technically purple.",
 		section = rareSection,
 		position = 9
 	)
@@ -320,8 +320,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareOlmlet",
-		name = "Olmlet",
-		description = "The tiny Olm that follows you home. Or would have.",
+		name = "Celebrate Olmlet",
+		description = "On: an Olmlet gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. The tiny Olm that follows you home. Or would have.",
 		section = rareSection,
 		position = 10
 	)
@@ -332,8 +332,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareDust",
-		name = "Metamorphic dust",
-		description = "Challenge Mode only.",
+		name = "Celebrate Metamorphic dust",
+		description = "On: Metamorphic dust gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Challenge Mode only.",
 		section = rareSection,
 		position = 11
 	)
@@ -344,8 +344,8 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "rareKit",
-		name = "Twisted ancestral colour kit",
-		description = "Challenge Mode only.",
+		name = "Celebrate Twisted kit",
+		description = "On: a Twisted ancestral colour kit gets the big glowing popup, sound and chat message. Off: it still drops and counts, but only shows in the small quiet chest. Challenge Mode only.",
 		section = rareSection,
 		position = 12
 	)
