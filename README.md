@@ -56,6 +56,7 @@ Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 
 The popup is drawn as the Chambers of Xeric reward chest window, using the game's own interface sprites and real item icons.
 
 - **Purple:** the chest shows the item big on a glowing slot. Around the window are a purple and gold glow, spinning light rays, sparkles, a light chasing round the border, a wavy header, and the joke typed out underneath, with the bling sound.
+- **Click to close** (on by default): any click on the game closes the popup at once. The click still goes through to the game.
 - **Common loot:** the chest shows the two items with their quantities for 2 seconds (configurable), quietly. The next roll replaces it, a purple cuts it short, and it never blocks clicks. Turn off "Common loot chest" to hide it.
 
 ## Panel

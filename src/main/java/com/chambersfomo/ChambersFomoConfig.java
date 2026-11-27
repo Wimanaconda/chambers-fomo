@@ -92,11 +92,23 @@ public interface ChambersFomoConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "clickToClose",
+		name = "Click to close",
+		description = "Close the popup as soon as you click the game. The click still goes through to the game.",
+		section = popupSection,
+		position = 2
+	)
+	default boolean clickToClose()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "showCommonPopup",
 		name = "Common loot chest",
 		description = "Briefly show the reward chest with the common loot on rerolls without a purple",
 		section = popupSection,
-		position = 2
+		position = 3
 	)
 	default boolean showCommonPopup()
 	{
@@ -108,7 +120,7 @@ public interface ChambersFomoConfig extends Config
 		name = "Common chest duration",
 		description = "How long the common loot chest stays up. It never blocks clicks, and the next roll replaces it.",
 		section = popupSection,
-		position = 3
+		position = 4
 	)
 	@Units(Units.SECONDS)
 	@Range(min = 1, max = 10)
@@ -122,7 +134,7 @@ public interface ChambersFomoConfig extends Config
 		name = "Purple popup duration",
 		description = "How long the purple chest stays on screen",
 		section = popupSection,
-		position = 4
+		position = 5
 	)
 	@Units(Units.SECONDS)
 	@Range(min = 3, max = 30)
@@ -136,7 +148,7 @@ public interface ChambersFomoConfig extends Config
 		name = "Sound",
 		description = "The in-game sound played with the purple popup",
 		section = popupSection,
-		position = 5
+		position = 6
 	)
 	default FomoSound sound()
 	{
@@ -148,7 +160,7 @@ public interface ChambersFomoConfig extends Config
 		name = "Sound volume",
 		description = "Volume of the popup sound. It plays even when game sound effects are muted.",
 		section = popupSection,
-		position = 6
+		position = 7
 	)
 	@Range(max = 100)
 	@Units(Units.PERCENT)

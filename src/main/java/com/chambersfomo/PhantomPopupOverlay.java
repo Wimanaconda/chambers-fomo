@@ -168,6 +168,21 @@ class PhantomPopupOverlay extends Overlay
 		}
 	}
 
+	/**
+	 * Closes the popup on screen, if any. Anything queued behind it shows next.
+	 *
+	 * @return whether a popup was closed
+	 */
+	synchronized boolean dismiss()
+	{
+		if (current == null)
+		{
+			return false;
+		}
+		current = null;
+		return true;
+	}
+
 	synchronized void clear()
 	{
 		queue.clear();

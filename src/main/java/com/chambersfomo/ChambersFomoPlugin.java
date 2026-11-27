@@ -7,6 +7,7 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -37,6 +38,8 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.input.MouseAdapter;
+import net.runelite.client.input.MouseManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.raids.Raid;
@@ -88,6 +91,23 @@ public class ChambersFomoPlugin extends Plugin
 	private ClientToolbar clientToolbar;
 
 	@Inject
+	private MouseManager mouseManager;
+
+	/** Closes the popup on any click, without eating the click. */
+	private final MouseAdapter clickToClose = new MouseAdapter()
+	{
+		@Override
+		public MouseEvent mousePressed(MouseEvent event)
+		{
+			if (config.clickToClose())
+			{
+				popupOverlay.dismiss();
+			}
+			return event;
+		}
+	};
+
+	@Inject
 	private ItemManager itemManager;
 
 	@Inject
@@ -132,6 +152,7 @@ public class ChambersFomoPlugin extends Plugin
 		overlayManager.add(popupOverlay);
 		xpDropOverlay.setIcon(icon());
 		overlayManager.add(xpDropOverlay);
+		mouseManager.registerMouseListener(clickToClose);
 		panel = new FomoPanel(this, itemManager);
 		navButton = NavigationButton.builder()
 			.tooltip("Chambers FOMO")
@@ -154,6 +175,7 @@ public class ChambersFomoPlugin extends Plugin
 	{
 		overlayManager.remove(popupOverlay);
 		overlayManager.remove(xpDropOverlay);
+		mouseManager.unregisterMouseListener(clickToClose);
 		xpDropOverlay.clear();
 		popupOverlay.clear();
 		clientToolbar.removeNavigation(navButton);
