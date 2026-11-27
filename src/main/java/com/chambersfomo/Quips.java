@@ -66,6 +66,19 @@ final class Quips
 		"Xeric thanks you for your donation.",
 	};
 
+	/** For rare items the player turned off: they still dropped, just without the fanfare. */
+	private static final String[] MUTED = {
+		"You said you didn't care about this one. Sure.",
+		"Muted. Still not yours.",
+		"Not on your list. Not in your bank either.",
+		"Filtered out, like your hopes.",
+	};
+
+	static String muted(Random random)
+	{
+		return MUTED[random.nextInt(MUTED.length)];
+	}
+
 	static String common(Random random)
 	{
 		return COMMON[random.nextInt(COMMON.length)];

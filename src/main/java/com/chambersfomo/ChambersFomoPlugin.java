@@ -64,7 +64,7 @@ public class ChambersFomoPlugin extends Plugin
 {
 	private static final String DATA_KEY = "data";
 	private static final String RAID_START_MESSAGE = "The raid has begun!";
-	private static final String SAMPLE_LAYOUT = "Tekton, Vasa, Crabs, Guardians, Thieving, Mystics";
+	private static final String CHAT_PREFIX = "[Chambers FOMO] ";
 
 	@Inject
 	private Client client;
@@ -339,16 +339,15 @@ public class ChambersFomoPlugin extends Plugin
 			}
 		}
 		save();
-		announce(roll.loot, roll.common, roll.layout, false);
+		announce(roll.loot, roll.common, roll.layout);
 	}
 
-	private void announce(List<Loot> loot, List<FomoData.Drop> common, String layout, boolean test)
+	private void announce(List<Loot> loot, List<FomoData.Drop> common, String layout)
 	{
-		String prefix = test ? "[Chambers FOMO test] " : "[Chambers FOMO] ";
 		if (loot.isEmpty())
 		{
-			showCommonChest(common, test);
-			if ((config.chatDryRolls() || test) && !common.isEmpty())
+			showCommonChest(common);
+			if (config.chatDryRolls() && !common.isEmpty())
 			{
 				StringBuilder items = new StringBuilder();
 				long gp = 0;
@@ -362,7 +361,7 @@ public class ChambersFomoPlugin extends Plugin
 					gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
 				}
 				chat(new ChatMessageBuilder()
-					.append(ChatColorType.HIGHLIGHT).append(prefix)
+					.append(ChatColorType.HIGHLIGHT).append(CHAT_PREFIX)
 					.append(ChatColorType.NORMAL)
 					.append("No purple. That layout would have given you " + items
 						+ " (" + QuantityFormatter.quantityToStackSize(gp) + " gp). Also not yours.")
@@ -371,46 +370,107 @@ public class ChambersFomoPlugin extends Plugin
 			return;
 		}
 
-		// One chest per roll, headlined by its rarest item.
-		Loot headline = loot.get(0);
+		// Items turned off under Rare items still dropped, but get no fanfare.
+		List<Loot> hyped = new ArrayList<>();
+		for (Loot l : loot)
+		{
+			if (rareEnabled(l))
+			{
+				hyped.add(l);
+			}
+		}
+
 		long total = 0;
 		List<int[]> items = new ArrayList<>();
 		for (Loot l : loot)
+		{
+			total += priceOf(l);
+			items.add(new int[]{l.getItemId(), 1});
+		}
+		String value = total > 0 ? "Value: " + QuantityFormatter.quantityToStackSize(total) + " gp" : "Value: priceless";
+
+		if (hyped.isEmpty())
+		{
+			if (config.showCommonPopup())
+			{
+				popupOverlay.show(new PhantomPopupOverlay.Popup(items, null, Quips.muted(random), value, null,
+					config.commonPopupSeconds() * 1000, ChambersFomoConfig.FomoSound.NONE));
+			}
+			return;
+		}
+
+		// One chest per roll, headlined by its rarest wanted item.
+		Loot headline = hyped.get(0);
+		for (Loot l : hyped)
 		{
 			if (rank(l) > rank(headline))
 			{
 				headline = l;
 			}
-			total += priceOf(l);
-			items.add(new int[]{l.getItemId(), 1});
 		}
 		String quip = Quips.forLoot(headline, random);
-		for (Loot l : loot)
+		if (config.chatMessages())
 		{
-			if (config.chatMessages() || test)
+			for (Loot l : hyped)
 			{
 				chat(new ChatMessageBuilder()
-					.append(ChatColorType.HIGHLIGHT).append(prefix)
+					.append(ChatColorType.HIGHLIGHT).append(CHAT_PREFIX)
 					.append(ChatColorType.NORMAL).append("That layout would have given you ")
 					.append(Color.MAGENTA, l.getDisplayName())
 					.append(ChatColorType.NORMAL).append(" (" + priceText(l) + "). " + (l == headline ? quip : ""))
 					.build());
 			}
 		}
-		if (config.showPopup() && (headline.getTier() != Loot.Tier.SCROLL || config.popupScrolls() || test))
+		if (config.showPopup())
 		{
-			String footer = (layout != null ? "Rerolled: " + layout : "Rerolled layout")
-				+ (test ? "  (test popup)" : "");
-			String value = total > 0 ? "Value: " + QuantityFormatter.quantityToStackSize(total) + " gp" : "Value: priceless";
+			String footer = layout != null ? "Rerolled: " + layout : "Rerolled layout";
 			popupOverlay.show(new PhantomPopupOverlay.Popup(
 				items, headline, quip, value, footer, config.popupSeconds() * 1000, config.sound()));
 		}
 	}
 
-	/** Shows the brief common-loot chest. */
-	private void showCommonChest(List<FomoData.Drop> common, boolean test)
+	/** Whether a rare item gets the full popup, from the Rare items settings. */
+	private boolean rareEnabled(Loot loot)
 	{
-		if (common.isEmpty() || !(config.showCommonPopup() || test))
+		switch (loot)
+		{
+			case TWISTED_BOW:
+				return config.rareTwistedBow();
+			case KODAI_INSIGNIA:
+				return config.rareKodai();
+			case ELDER_MAUL:
+				return config.rareElderMaul();
+			case DRAGON_CLAWS:
+				return config.rareDragonClaws();
+			case ANCESTRAL_HAT:
+			case ANCESTRAL_ROBE_TOP:
+			case ANCESTRAL_ROBE_BOTTOM:
+				return config.rareAncestral();
+			case DINHS_BULWARK:
+				return config.rareBulwark();
+			case DRAGON_HUNTER_CROSSBOW:
+				return config.rareDhcb();
+			case TWISTED_BUCKLER:
+				return config.rareBuckler();
+			case DEXTEROUS_PRAYER_SCROLL:
+				return config.rareDexScroll();
+			case ARCANE_PRAYER_SCROLL:
+				return config.rareArcaneScroll();
+			case OLMLET:
+				return config.rareOlmlet();
+			case METAMORPHIC_DUST:
+				return config.rareDust();
+			case TWISTED_ANCESTRAL_KIT:
+				return config.rareKit();
+			default:
+				return true;
+		}
+	}
+
+	/** Shows the brief common-loot chest. */
+	private void showCommonChest(List<FomoData.Drop> common)
+	{
+		if (common.isEmpty() || !config.showCommonPopup())
 		{
 			return;
 		}
@@ -462,18 +522,17 @@ public class ChambersFomoPlugin extends Plugin
 		}
 		if (after > before)
 		{
-			announceLevel(after, false);
+			announceLevel(after);
 		}
 	}
 
-	private void announceLevel(int level, boolean test)
+	private void announceLevel(int level)
 	{
 		String text = level >= RegretSkill.MAX_LEVEL
 			? "Congratulations, you've reached the highest possible " + RegretSkill.NAME
 				+ " level of 99. You may now buy a Skillcape of Regret. It is not for you."
 			: "Congratulations, you've just advanced your " + RegretSkill.NAME + " level. You are now level " + level + ".";
 		chat(new ChatMessageBuilder()
-			.append(ChatColorType.HIGHLIGHT).append(test ? "[Chambers FOMO test] " : "")
 			.append(ChatColorType.HIGHLIGHT).append(text)
 			.build());
 		int volume = Math.round(config.soundVolume() * 127 / 100f);
@@ -485,17 +544,6 @@ public class ChambersFomoPlugin extends Plugin
 
 	// ---- Called by the panel's buttons (on the Swing thread) ----
 
-	void testXpDrop()
-	{
-		long xp = RegretSkill.xpForRoll(RegretSkill.levelFor(data.xp), 100_000 + random.nextInt(800_000), false, false, -1);
-		clientThread.invokeLater(() -> xpDropOverlay.drop(xp));
-	}
-
-	void testLevelUp()
-	{
-		clientThread.invokeLater(() -> announceLevel(Math.min(RegretSkill.MAX_LEVEL, RegretSkill.levelFor(data.xp) + 1), true));
-	}
-
 	void resetSession()
 	{
 		clientThread.invokeLater(() ->
@@ -505,55 +553,6 @@ public class ChambersFomoPlugin extends Plugin
 			sessionRerolls = 0;
 			lastRerollAt = 0;
 			refreshPanel();
-		});
-	}
-
-	void testPopup(Loot loot)
-	{
-		clientThread.invokeLater(() -> announce(List.of(loot), List.of(), SAMPLE_LAYOUT, true));
-	}
-
-	void testRandomPurple()
-	{
-		clientThread.invokeLater(() ->
-			announce(List.of(simulator.rollTable(config.challengeMode())), List.of(), SAMPLE_LAYOUT, true));
-	}
-
-	/** Rolls a real-odds raid without saving it. Usually shows nothing, just like real life. */
-	/** Shows a common-loot chest from a real-odds roll that missed the purple. */
-	void testCommonChest()
-	{
-		clientThread.invokeLater(() ->
-		{
-			LootSimulator.RaidLoot loot;
-			do
-			{
-				loot = simulator.roll(config.personalPoints(), config.teamPoints(), false);
-			}
-			while (!loot.uniques.isEmpty());
-			showCommonChest(loot.common, true);
-		});
-	}
-
-	void testReroll()
-	{
-		clientThread.invokeLater(() ->
-		{
-			LootSimulator.RaidLoot loot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
-			announce(loot.uniques, loot.common, SAMPLE_LAYOUT, true);
-		});
-	}
-
-	void testSound()
-	{
-		ChambersFomoConfig.FomoSound sound = config.sound();
-		int volume = Math.round(config.soundVolume() * 127 / 100f);
-		clientThread.invokeLater(() ->
-		{
-			if (sound.getIds().length > 0)
-			{
-				client.playSoundEffect(sound.getIds()[0], volume);
-			}
 		});
 	}
 

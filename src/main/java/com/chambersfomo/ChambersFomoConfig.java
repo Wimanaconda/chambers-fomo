@@ -29,6 +29,14 @@ public interface ChambersFomoConfig extends Config
 	)
 	String popupSection = "popup";
 
+	@ConfigSection(
+		name = "Rare items",
+		description = "Which rare items get the full purple popup. A turned-off item still drops and still counts, it just shows in the quiet chest instead.",
+		position = 2,
+		closedByDefault = true
+	)
+	String rareSection = "rare";
+
 	@ConfigItem(
 		keyName = "personalPoints",
 		name = "Your points",
@@ -75,18 +83,6 @@ public interface ChambersFomoConfig extends Config
 		position = 0
 	)
 	default boolean showPopup()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "popupScrolls",
-		name = "Popup for prayer scrolls",
-		description = "Also show the popup for dexterous and arcane prayer scrolls",
-		section = popupSection,
-		position = 1
-	)
-	default boolean popupScrolls()
 	{
 		return true;
 	}
@@ -173,7 +169,7 @@ public interface ChambersFomoConfig extends Config
 		keyName = "showXpDrops",
 		name = "Regret XP drops",
 		description = "Show fake XP drops for the Regret skill when you reroll",
-		position = 4
+		position = 10
 	)
 	default boolean showXpDrops()
 	{
@@ -184,7 +180,7 @@ public interface ChambersFomoConfig extends Config
 		keyName = "chatMessages",
 		name = "Chat message on purple",
 		description = "Post a game chat message when a rerolled layout would have given a purple",
-		position = 2
+		position = 11
 	)
 	default boolean chatMessages()
 	{
@@ -195,11 +191,167 @@ public interface ChambersFomoConfig extends Config
 		keyName = "chatDryRolls",
 		name = "Chat message on dry rolls",
 		description = "Also post the common loot when a rerolled layout would have given no purple",
-		position = 3
+		position = 12
 	)
 	default boolean chatDryRolls()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "rareTwistedBow",
+		name = "Twisted bow",
+		description = "The big one. Turning this off is a cry for help.",
+		section = rareSection,
+		position = 0
+	)
+	default boolean rareTwistedBow()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareKodai",
+		name = "Kodai insignia",
+		description = "The mage weapon piece.",
+		section = rareSection,
+		position = 1
+	)
+	default boolean rareKodai()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareElderMaul",
+		name = "Elder maul",
+		description = "Big hammer, bigger regret.",
+		section = rareSection,
+		position = 2
+	)
+	default boolean rareElderMaul()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareDragonClaws",
+		name = "Dragon claws",
+		description = "Spec, spec, gone.",
+		section = rareSection,
+		position = 3
+	)
+	default boolean rareDragonClaws()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareAncestral",
+		name = "Ancestral pieces",
+		description = "Hat, robe top and robe bottom.",
+		section = rareSection,
+		position = 4
+	)
+	default boolean rareAncestral()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareBulwark",
+		name = "Dinh's bulwark",
+		description = "For the tanks among us.",
+		section = rareSection,
+		position = 5
+	)
+	default boolean rareBulwark()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareDhcb",
+		name = "Dragon hunter crossbow",
+		description = "Dragons everywhere breathe a sigh of relief.",
+		section = rareSection,
+		position = 6
+	)
+	default boolean rareDhcb()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareBuckler",
+		name = "Twisted buckler",
+		description = "A shield made of regret.",
+		section = rareSection,
+		position = 7
+	)
+	default boolean rareBuckler()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareDexScroll",
+		name = "Dexterous prayer scroll",
+		description = "Rigour. Technically purple.",
+		section = rareSection,
+		position = 8
+	)
+	default boolean rareDexScroll()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareArcaneScroll",
+		name = "Arcane prayer scroll",
+		description = "Augury. Also technically purple.",
+		section = rareSection,
+		position = 9
+	)
+	default boolean rareArcaneScroll()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareOlmlet",
+		name = "Olmlet",
+		description = "The tiny Olm that follows you home. Or would have.",
+		section = rareSection,
+		position = 10
+	)
+	default boolean rareOlmlet()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareDust",
+		name = "Metamorphic dust",
+		description = "Challenge Mode only.",
+		section = rareSection,
+		position = 11
+	)
+	default boolean rareDust()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "rareKit",
+		name = "Twisted ancestral colour kit",
+		description = "Challenge Mode only.",
+		section = rareSection,
+		position = 12
+	)
+	default boolean rareKit()
+	{
+		return true;
 	}
 
 	@Getter

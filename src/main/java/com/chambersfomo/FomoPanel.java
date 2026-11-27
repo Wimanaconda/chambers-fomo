@@ -107,6 +107,8 @@ class FomoPanel extends PluginPanel
 		stat(skillStats, "XP/hr", xpPerHour);
 		stat(skillStats, "Rerolls/hr", rerollsPerHour);
 		skill.add(left(skillStats));
+		skill.add(Box.createVerticalStrut(4));
+		skill.add(left(button("Reset XP/hr", plugin::resetSession)));
 		add(left(skill));
 		add(Box.createVerticalStrut(6));
 
@@ -135,26 +137,6 @@ class FomoPanel extends PluginPanel
 		commonGrid.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		commonGrid.setBorder(new EmptyBorder(4, 4, 4, 4));
 		add(left(commonGrid));
-
-		add(Box.createVerticalStrut(8));
-		add(left(heading("Try the popup")));
-		JPanel tests = new JPanel(new GridLayout(0, 2, 4, 4));
-		tests.add(button("Twisted bow", () -> plugin.testPopup(Loot.TWISTED_BOW)));
-		tests.add(button("Random purple", plugin::testRandomPurple));
-		tests.add(button("Prayer scroll", () -> plugin.testPopup(Loot.DEXTEROUS_PRAYER_SCROLL)));
-		tests.add(button("Olmlet", () -> plugin.testPopup(Loot.OLMLET)));
-		tests.add(button("Elder maul", () -> plugin.testPopup(Loot.ELDER_MAUL)));
-		tests.add(button("Common chest", plugin::testCommonChest));
-		tests.add(button("Real-odds reroll", plugin::testReroll));
-		tests.add(button("Test sound", plugin::testSound));
-		tests.add(button("XP drop", plugin::testXpDrop));
-		tests.add(button("Level up", plugin::testLevelUp));
-		tests.add(button("Reset XP/hr", plugin::resetSession));
-		add(left(tests));
-		JLabel testNote = new JLabel("<html>Tests are not saved. The popup shows while logged in.</html>");
-		testNote.setForeground(ColorScheme.MEDIUM_GRAY_COLOR);
-		testNote.setFont(FontManager.getRunescapeSmallFont());
-		add(left(testNote));
 
 		add(Box.createVerticalStrut(8));
 		add(left(heading("Recent rerolls")));
