@@ -111,7 +111,7 @@ public class ChambersFomoPlugin extends Plugin
 	private long lastRerollAt;
 
 	/** Bump when the Regret XP rates change, so old saves are recomputed. */
-	private static final int XP_VERSION = 2;
+	private static final int XP_VERSION = 3;
 	private boolean profileLoaded;
 
 	/** The in-raid varbit as last seen. */
@@ -302,7 +302,8 @@ public class ChambersFomoPlugin extends Plugin
 		long now = System.currentTimeMillis();
 		double sinceLast = lastRerollAt == 0 ? -1 : (now - lastRerollAt) / 1000.0;
 		lastRerollAt = now;
-		roll.xp = RegretSkill.xpForRoll(gp, !roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), sinceLast);
+		roll.xp = RegretSkill.xpForRoll(RegretSkill.levelFor(data.xp), gp,
+			!roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), sinceLast);
 
 		data.add(roll);
 		gainXp(roll.xp);
@@ -464,7 +465,7 @@ public class ChambersFomoPlugin extends Plugin
 
 	void testXpDrop()
 	{
-		long xp = RegretSkill.xpForRoll(100_000 + random.nextInt(800_000), false, false, -1);
+		long xp = RegretSkill.xpForRoll(RegretSkill.levelFor(data.xp), 100_000 + random.nextInt(800_000), false, false, -1);
 		clientThread.invokeLater(() -> xpDropOverlay.drop(xp));
 	}
 
@@ -573,8 +574,10 @@ public class ChambersFomoPlugin extends Plugin
 	private void recomputeXp()
 	{
 		long total = 0;
-		for (FomoData.Roll roll : data.history)
+		// Oldest first, so each reroll is scored at the level you were when you made it.
+		for (int i = data.history.size() - 1; i >= 0; i--)
 		{
+			FomoData.Roll roll = data.history.get(i);
 			long gp = 0;
 			for (Loot loot : roll.loot)
 			{
@@ -584,7 +587,8 @@ public class ChambersFomoPlugin extends Plugin
 			{
 				gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
 			}
-			roll.xp = RegretSkill.xpForRoll(gp, !roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), -1);
+			roll.xp = RegretSkill.xpForRoll(RegretSkill.levelFor(total), gp,
+				!roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), -1);
 			total += roll.xp;
 		}
 		data.xp = Math.min(RegretSkill.MAX_XP, total);

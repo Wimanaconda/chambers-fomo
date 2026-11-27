@@ -32,13 +32,22 @@ Set your usual points (and team points, for team raids) in the plugin settings. 
 
 ## The Regret skill
 
-Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 13,034,431 XP, up to 200M). Its rates are tuned like Agility, topping out around 55k XP/hr:
+Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 13,034,431 XP, up to 200M). Its rates work like Agility courses: slow at the start, faster as you level.
 
-- Each reroll gives 250 XP, plus 1 XP per 2,500 gp the layout would have given you.
-- The common-loot bonus caps at 160, so a normal reroll is at most 410 XP.
+| Level | Max XP/hr |
+|---|---|
+| 1 | 6k |
+| 20 | 13k |
+| 40 | 24k |
+| 60 | 38k |
+| 80 | 49k |
+| 90+ | 55k |
+
+- At the top, a reroll gives 250 XP plus 1 XP per 2,500 gp the layout would have given you. The common-loot bonus caps at 160, so a normal reroll is at most 410 XP.
 - A purple's bonus caps at 1,000, and an Olmlet adds 1,000 more. These are rare spikes, like a lucky lap.
-- Rerolling faster than once every 27 seconds gives proportionally less XP, so spamming can't beat about 55k XP/hr.
-- At max rates, 99 takes about 238 hours.
+- Below level 90, all of that is scaled down to that level's rate.
+- Rerolling faster than once every 27 seconds gives proportionally less XP, so spamming can't beat the rate for your level.
+- At max rates: level 50 in about 4.5 hours, 70 in about 21, 92 in about 133, and 99 in about 252.
 - Fake XP drops float up by the XP orb, and level-ups get a game-style chat message.
 - The panel shows your level, progress to the next level, and this session's XP/hr and rerolls/hr.
 

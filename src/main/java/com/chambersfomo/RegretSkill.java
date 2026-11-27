@@ -4,11 +4,13 @@ package com.chambersfomo;
  * The fake "Regret" skill. It uses the same XP table as a real skill: level 99
  * at 13,034,431 XP, with XP going on to 200M.
  *
- * Rates are tuned like Agility, topping out around 55k XP/hr:
+ * Rates are tuned like Agility: slow at level 1 and climbing as you level, the way
+ * better courses unlock, until they top out around 55k XP/hr in the 90s:
  * <ul>
- * <li>Each reroll gives {@link #BASE_XP}, plus 1 XP per {@link #GP_PER_BONUS_XP} gp the
- * layout would have given you. The bonus caps at {@link #MAX_COMMON_BONUS_XP} for common
+ * <li>At the top, each reroll gives {@link #BASE_XP}, plus 1 XP per {@link #GP_PER_BONUS_XP} gp
+ * the layout would have given you. The bonus caps at {@link #MAX_COMMON_BONUS_XP} for common
  * loot, so a normal reroll is at most 410 XP, and at {@link #MAX_PURPLE_BONUS_XP} with a purple.</li>
+ * <li>Below the top, all of that is scaled down by {@link #rateMultiplier(int)}.</li>
  * <li>A reroll faster than {@link #FULL_XP_SECONDS} seconds after the last one gives
  * proportionally less, so spamming can't beat about 133 rerolls' worth an hour
  * (about 55k XP/hr). Purples and the pet are rare spikes on top, like a lucky lap.</li>
@@ -27,6 +29,27 @@ final class RegretSkill
 	/** Untradeable pets have no price, so they give a flat bonus instead. */
 	static final int PET_BONUS_XP = 1_000;
 	static final int FULL_XP_SECONDS = 27;
+
+	/** The XP/hr ceiling at the top, which every level's rate is a share of. */
+	static final int TOP_XP_PER_HOUR = 55_000;
+
+	/**
+	 * Max XP/hr by level, like moving up Agility courses: {level, XP/hr} points,
+	 * with straight lines between them.
+	 */
+	private static final int[][] RATE_BY_LEVEL = {
+		{1, 6_000},
+		{10, 9_000},
+		{20, 13_000},
+		{30, 18_000},
+		{40, 24_000},
+		{50, 31_000},
+		{60, 38_000},
+		{70, 44_000},
+		{80, 49_000},
+		{90, 55_000},
+		{99, 55_000},
+	};
 
 	/** XP needed for each level; index 1 is level 1. */
 	private static final long[] XP_FOR_LEVEL = new long[MAX_LEVEL + 1];
@@ -48,21 +71,45 @@ final class RegretSkill
 	/**
 	 * XP for one reroll.
 	 *
+	 * @param level your Regret level before this reroll
 	 * @param gpValue what the layout's loot is worth
 	 * @param purple whether it had a purple (or pet, dust or kit)
 	 * @param pet whether it had an Olmlet
 	 * @param secondsSinceLast seconds since the previous reroll; a negative value means
 	 * there was none this session, which gives full XP
 	 */
-	static long xpForRoll(long gpValue, boolean purple, boolean pet, double secondsSinceLast)
+	static long xpForRoll(int level, long gpValue, boolean purple, boolean pet, double secondsSinceLast)
 	{
 		int cap = purple ? MAX_PURPLE_BONUS_XP : MAX_COMMON_BONUS_XP;
-		long xp = BASE_XP + Math.min(cap, Math.max(0, gpValue) / GP_PER_BONUS_XP) + (pet ? PET_BONUS_XP : 0);
+		double xp = BASE_XP + Math.min(cap, Math.max(0, gpValue) / GP_PER_BONUS_XP) + (pet ? PET_BONUS_XP : 0);
+		xp *= rateMultiplier(level);
 		if (secondsSinceLast >= 0 && secondsSinceLast < FULL_XP_SECONDS)
 		{
-			xp = Math.round(xp * secondsSinceLast / FULL_XP_SECONDS);
+			xp = xp * secondsSinceLast / FULL_XP_SECONDS;
 		}
-		return Math.max(1, xp);
+		return Math.max(1, Math.round(xp));
+	}
+
+	/** The max XP/hr at a level. */
+	static int maxXpPerHour(int level)
+	{
+		int l = Math.max(1, Math.min(MAX_LEVEL, level));
+		for (int i = 1; i < RATE_BY_LEVEL.length; i++)
+		{
+			int[] lo = RATE_BY_LEVEL[i - 1];
+			int[] hi = RATE_BY_LEVEL[i];
+			if (l <= hi[0])
+			{
+				return lo[1] + (hi[1] - lo[1]) * (l - lo[0]) / (hi[0] - lo[0]);
+			}
+		}
+		return TOP_XP_PER_HOUR;
+	}
+
+	/** This level's share of the top rate, from about 0.11 at level 1 to 1 in the 90s. */
+	static double rateMultiplier(int level)
+	{
+		return maxXpPerHour(level) / (double) TOP_XP_PER_HOUR;
 	}
 
 	static int levelFor(long xp)

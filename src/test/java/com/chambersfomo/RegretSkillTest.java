@@ -27,33 +27,58 @@ public class RegretSkillTest
 	}
 
 	@Test
-	public void xpForARoll()
+	public void xpForARollAtTheTop()
 	{
-		assertEquals(250, RegretSkill.xpForRoll(0, false, false, -1));
-		assertEquals(250 + 120, RegretSkill.xpForRoll(300_000, false, false, -1));
+		assertEquals(250, RegretSkill.xpForRoll(99, 0, false, false, -1));
+		assertEquals(250 + 120, RegretSkill.xpForRoll(99, 300_000, false, false, -1));
 		// Common loot bonus caps at 160, purples at 1,000.
-		assertEquals(410, RegretSkill.xpForRoll(50_000_000, false, false, -1));
-		assertEquals(1_250, RegretSkill.xpForRoll(1_500_000_000, true, false, -1));
-		assertEquals(250 + 1_000, RegretSkill.xpForRoll(0, true, true, -1));
+		assertEquals(410, RegretSkill.xpForRoll(99, 50_000_000, false, false, -1));
+		assertEquals(1_250, RegretSkill.xpForRoll(99, 1_500_000_000, true, false, -1));
+		assertEquals(250 + 1_000, RegretSkill.xpForRoll(99, 0, true, true, -1));
 		// Twice as fast as the full-XP pace gives half.
-		assertEquals(205, RegretSkill.xpForRoll(50_000_000, false, false, 13.5));
+		assertEquals(205, RegretSkill.xpForRoll(99, 50_000_000, false, false, 13.5));
 	}
 
 	@Test
-	public void ratesCapNear55kAnHour()
+	public void lowLevelsEarnLess()
 	{
-		// Rerolling every few seconds with rich common loot, for an hour.
-		for (double gap : new double[]{5, 15, 27, 45})
+		assertEquals(6_000, RegretSkill.maxXpPerHour(1));
+		assertEquals(31_000, RegretSkill.maxXpPerHour(50));
+		assertEquals(55_000, RegretSkill.maxXpPerHour(90));
+		assertEquals(55_000, RegretSkill.maxXpPerHour(99));
+		assertEquals(45, RegretSkill.xpForRoll(1, 50_000_000, false, false, -1));
+		assertTrue(RegretSkill.xpForRoll(40, 50_000_000, false, false, -1)
+			< RegretSkill.xpForRoll(60, 50_000_000, false, false, -1));
+	}
+
+	@Test
+	public void ratesNeverBeatTheLevelCeiling()
+	{
+		// Rerolling at different speeds with rich common loot, for an hour.
+		for (int level : new int[]{1, 30, 60, 99})
 		{
-			long xp = 0;
-			for (double t = 0; t < 3600; t += gap)
+			for (double gap : new double[]{5, 15, 27, 45})
 			{
-				xp += RegretSkill.xpForRoll(10_000_000, false, false, t == 0 ? -1 : gap);
+				long xp = 0;
+				for (double t = 0; t < 3600; t += gap)
+				{
+					xp += RegretSkill.xpForRoll(level, 10_000_000, false, false, t == 0 ? -1 : gap);
+				}
+				assertTrue("level " + level + " gap " + gap + "s gave " + xp,
+					xp <= RegretSkill.maxXpPerHour(level) * 1.02);
 			}
-			assertTrue("gap " + gap + "s gave " + xp, xp <= 56_000);
 		}
-		// About 238 hours of max-rate rerolling for 99, like Agility.
-		double hoursTo99 = RegretSkill.xpForLevel(99) / 54_666.0;
-		assertTrue(hoursTo99 > 200 && hoursTo99 < 260);
+	}
+
+	@Test
+	public void ninetyNineTakesAboutAsLongAsAgility()
+	{
+		double hours = 0;
+		for (int level = 1; level < 99; level++)
+		{
+			hours += (RegretSkill.xpForLevel(level + 1) - RegretSkill.xpForLevel(level))
+				/ (double) RegretSkill.maxXpPerHour(level);
+		}
+		assertTrue("hours to 99: " + hours, hours > 230 && hours < 280);
 	}
 }
