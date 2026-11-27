@@ -145,7 +145,7 @@ public interface ChambersFomoConfig extends Config
 	@ConfigItem(
 		keyName = "chatDryRolls",
 		name = "Chat message on dry rolls",
-		description = "Also post a message when a rerolled layout would have given nothing",
+		description = "Also post the common loot when a rerolled layout would have given no purple",
 		position = 3
 	)
 	default boolean chatDryRolls()

@@ -16,15 +16,19 @@ If it would have given a purple, you get a glowing popup, an in-game bling, and 
 
 ## The odds
 
-The plugin uses the published rates:
+The plugin uses the published rates from the OSRS wiki's Ancient chest page, including the 12 August 2026 reweight:
 
-- 1% unique chance per 8,675 team points, capped at 570,000 points (65.7%) per roll. Points past the cap roll again, up to six uniques.
+- 1% unique chance per 8,676 team points, capped at 570,000 points (65.7%) per roll. Points past the cap roll again, up to six uniques.
 - A unique goes to you in proportion to your share of the points.
-- The unique table, out of 69: Dexterous prayer scroll 20, Arcane prayer scroll 20, Twisted buckler 4, Dragon hunter crossbow 4, Dinh's bulwark 3, Ancestral hat 3, Ancestral robe top 3, Ancestral robe bottom 3, Dragon claws 3, Elder maul 2, Kodai insignia 2, Twisted bow 2.
+- The normal-mode unique table, out of 60: Dexterous prayer scroll 14, Arcane prayer scroll 14, Twisted buckler 4, Dragon hunter crossbow 4, Ancestral hat 4, Ancestral robe top 4, Ancestral robe bottom 4, Dinh's bulwark 3, Dragon claws 3, Elder maul 2, Kodai insignia 2, Twisted bow 2.
+- The Challenge Mode table is out of 56, with prayer scrolls at 12 each.
 - Olmlet: 1/53 for each unique you receive.
+- Without a unique, you get two different items from the 33-item common table (runes, arrows, herbs, ores, gems, planks and more). The quantity scales with your points up to 131,071. You also have a 1/12 chance of an elite clue.
 - Challenge Mode (optional): a Twisted ancestral colour kit at 1/75 and Metamorphic dust at 1/400, as if every run were timed.
 
 Set your usual points (and team points, for team raids) in the plugin settings. The default is 30,000 points solo, which is about 1 purple in 29 raids.
+
+"GP left behind" counts purples and common loot at current GE prices. Untradeables (pet, dark relic, torn prayer scroll, clue) count as 0.
 
 ## Panel
 
@@ -32,7 +36,8 @@ The sidebar panel shows:
 
 - how many layouts you have rerolled, and how much GP you left behind
 - a phantom collection log
-- your recent rerolls, with their layouts
+- a phantom common loot pile, most valuable first
+- your last 5 rerolls, with their layouts and loot
 - test buttons that show each kind of popup, plus a real-odds reroll and a sound test
 
 ## Development

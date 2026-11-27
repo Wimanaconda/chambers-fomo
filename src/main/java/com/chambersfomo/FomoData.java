@@ -22,6 +22,8 @@ class FomoData
 	String biggestMissName;
 	/** Phantom purple counts. */
 	Map<Loot, Integer> counts = new EnumMap<>(Loot.class);
+	/** Phantom common loot totals. */
+	Map<CommonLoot, Long> commonCounts = new EnumMap<>(CommonLoot.class);
 	/** Newest first. */
 	List<Roll> history = new ArrayList<>();
 
@@ -30,7 +32,22 @@ class FomoData
 		long time;
 		/** Room names in order, or null if the layout was not scouted. */
 		String layout;
+		/** Purples (and pet, dust, kit). */
 		List<Loot> loot = new ArrayList<>();
+		/** Common loot, only when there was no purple. */
+		List<Drop> common = new ArrayList<>();
+	}
+
+	static class Drop
+	{
+		CommonLoot item;
+		int quantity;
+
+		Drop(CommonLoot item, int quantity)
+		{
+			this.item = item;
+			this.quantity = quantity;
+		}
 	}
 
 	void add(Roll roll)
@@ -47,6 +64,10 @@ class FomoData
 		for (Loot loot : roll.loot)
 		{
 			counts.merge(loot, 1, Integer::sum);
+		}
+		for (Drop drop : roll.common)
+		{
+			commonCounts.merge(drop.item, (long) drop.quantity, Long::sum);
 		}
 		history.add(0, roll);
 		while (history.size() > MAX_HISTORY)
@@ -66,6 +87,14 @@ class FomoData
 		{
 			counts.remove(null);
 		}
+		if (commonCounts == null)
+		{
+			commonCounts = new EnumMap<>(CommonLoot.class);
+		}
+		else
+		{
+			commonCounts.remove(null);
+		}
 		if (history == null)
 		{
 			history = new ArrayList<>();
@@ -77,6 +106,11 @@ class FomoData
 				roll.loot = new ArrayList<>();
 			}
 			roll.loot.removeIf(l -> l == null);
+			if (roll.common == null)
+			{
+				roll.common = new ArrayList<>();
+			}
+			roll.common.removeIf(d -> d == null || d.item == null);
 		}
 		return this;
 	}

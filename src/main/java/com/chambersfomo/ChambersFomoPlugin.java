@@ -264,7 +264,9 @@ public class ChambersFomoPlugin extends Plugin
 		FomoData.Roll roll = new FomoData.Roll();
 		roll.time = System.currentTimeMillis();
 		roll.layout = pendingLayout;
-		roll.loot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
+		LootSimulator.RaidLoot raidLoot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
+		roll.loot = raidLoot.uniques;
+		roll.common = raidLoot.common;
 		pendingLayout = null;
 
 		data.add(roll);
@@ -278,20 +280,32 @@ public class ChambersFomoPlugin extends Plugin
 			}
 		}
 		save();
-		announce(roll.loot, roll.layout, false);
+		announce(roll.loot, roll.common, roll.layout, false);
 	}
 
-	private void announce(List<Loot> loot, String layout, boolean test)
+	private void announce(List<Loot> loot, List<FomoData.Drop> common, String layout, boolean test)
 	{
 		String prefix = test ? "[Chambers FOMO test] " : "[Chambers FOMO] ";
 		if (loot.isEmpty())
 		{
-			if (config.chatDryRolls() || test)
+			if ((config.chatDryRolls() || test) && !common.isEmpty())
 			{
+				StringBuilder items = new StringBuilder();
+				long gp = 0;
+				for (FomoData.Drop drop : common)
+				{
+					if (items.length() > 0)
+					{
+						items.append(", ");
+					}
+					items.append(QuantityFormatter.formatNumber(drop.quantity)).append(" x ").append(drop.item.getDisplayName());
+					gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
+				}
 				chat(new ChatMessageBuilder()
 					.append(ChatColorType.HIGHLIGHT).append(prefix)
 					.append(ChatColorType.NORMAL)
-					.append("That layout would have given you... nothing. You're fine. Probably.")
+					.append("No purple. That layout would have given you " + items
+						+ " (" + QuantityFormatter.quantityToStackSize(gp) + " gp). Also not yours.")
 					.build());
 			}
 			return;
@@ -323,19 +337,23 @@ public class ChambersFomoPlugin extends Plugin
 
 	void testPopup(Loot loot)
 	{
-		clientThread.invokeLater(() -> announce(List.of(loot), SAMPLE_LAYOUT, true));
+		clientThread.invokeLater(() -> announce(List.of(loot), List.of(), SAMPLE_LAYOUT, true));
 	}
 
 	void testRandomPurple()
 	{
-		clientThread.invokeLater(() -> announce(List.of(simulator.rollTable()), SAMPLE_LAYOUT, true));
+		clientThread.invokeLater(() ->
+			announce(List.of(simulator.rollTable(config.challengeMode())), List.of(), SAMPLE_LAYOUT, true));
 	}
 
 	/** Rolls a real-odds raid without saving it. Usually shows nothing, just like real life. */
 	void testReroll()
 	{
-		clientThread.invokeLater(() -> announce(
-			simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode()), SAMPLE_LAYOUT, true));
+		clientThread.invokeLater(() ->
+		{
+			LootSimulator.RaidLoot loot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
+			announce(loot.uniques, loot.common, SAMPLE_LAYOUT, true);
+		});
 	}
 
 	void testSound()
@@ -405,9 +423,14 @@ public class ChambersFomoPlugin extends Plugin
 		{
 			prices.put(loot, priceOf(loot));
 		}
+		Map<CommonLoot, Long> commonPrices = new EnumMap<>(CommonLoot.class);
+		for (CommonLoot loot : CommonLoot.values())
+		{
+			commonPrices.put(loot, (long) itemManager.getItemPrice(loot.getItemId()));
+		}
 		double chance = LootSimulator.chanceOfYourPurple(config.personalPoints(), config.teamPoints());
 		boolean loaded = profileLoaded;
-		SwingUtilities.invokeLater(() -> p.update(copy, prices, chance, loaded));
+		SwingUtilities.invokeLater(() -> p.update(copy, prices, commonPrices, chance, loaded));
 	}
 
 	private long priceOf(Loot loot)
