@@ -107,6 +107,11 @@ public class ChambersFomoPlugin extends Plugin
 	private long sessionStart;
 	private long sessionXp;
 	private int sessionRerolls;
+	/** When the last reroll gave XP, for the fast-reroll limit. */
+	private long lastRerollAt;
+
+	/** Bump when the Regret XP rates change, so old saves are recomputed. */
+	private static final int XP_VERSION = 2;
 	private boolean profileLoaded;
 
 	/** The in-raid varbit as last seen. */
@@ -294,7 +299,10 @@ public class ChambersFomoPlugin extends Plugin
 		{
 			gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
 		}
-		roll.xp = RegretSkill.xpForRoll(gp, roll.loot.contains(Loot.OLMLET));
+		long now = System.currentTimeMillis();
+		double sinceLast = lastRerollAt == 0 ? -1 : (now - lastRerollAt) / 1000.0;
+		lastRerollAt = now;
+		roll.xp = RegretSkill.xpForRoll(gp, !roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), sinceLast);
 
 		data.add(roll);
 		gainXp(roll.xp);
@@ -407,7 +415,7 @@ public class ChambersFomoPlugin extends Plugin
 
 	void testXpDrop()
 	{
-		long xp = RegretSkill.xpForRoll(250_000 + random.nextInt(2_000_000), false);
+		long xp = RegretSkill.xpForRoll(100_000 + random.nextInt(800_000), false, false, -1);
 		clientThread.invokeLater(() -> xpDropOverlay.drop(xp));
 	}
 
@@ -423,6 +431,7 @@ public class ChambersFomoPlugin extends Plugin
 			sessionStart = 0;
 			sessionXp = 0;
 			sessionRerolls = 0;
+			lastRerollAt = 0;
 			refreshPanel();
 		});
 	}
@@ -489,7 +498,37 @@ public class ChambersFomoPlugin extends Plugin
 			}
 		}
 		data = loaded == null ? new FomoData() : loaded.fixNulls();
+		if (data.xpVersion < XP_VERSION)
+		{
+			recomputeXp();
+		}
 		refreshPanel();
+	}
+
+	/** Re-scores every saved reroll with the current XP rates and today's prices. */
+	private void recomputeXp()
+	{
+		long total = 0;
+		for (FomoData.Roll roll : data.history)
+		{
+			long gp = 0;
+			for (Loot loot : roll.loot)
+			{
+				gp += priceOf(loot);
+			}
+			for (FomoData.Drop drop : roll.common)
+			{
+				gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
+			}
+			roll.xp = RegretSkill.xpForRoll(gp, !roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), -1);
+			total += roll.xp;
+		}
+		data.xp = Math.min(RegretSkill.MAX_XP, total);
+		data.xpVersion = XP_VERSION;
+		if (!data.history.isEmpty())
+		{
+			save();
+		}
 	}
 
 	private void save()

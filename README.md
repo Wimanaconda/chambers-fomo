@@ -32,10 +32,13 @@ Set your usual points (and team points, for team raids) in the plugin settings. 
 
 ## The Regret skill
 
-Every reroll trains **Regret**, a fake skill on the real XP curve (99 at 13,034,431 XP, capped at 200M):
+Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 13,034,431 XP, up to 200M). Its rates are tuned like Agility, topping out around 55k XP/hr:
 
-- 25 XP for the effort of scouting, plus 1 XP per 100 gp the layout would have given you.
-- An Olmlet adds 500,000 XP, since a pet has no price.
+- Each reroll gives 250 XP, plus 1 XP per 2,500 gp the layout would have given you.
+- The common-loot bonus caps at 160, so a normal reroll is at most 410 XP.
+- A purple's bonus caps at 1,000, and an Olmlet adds 1,000 more. These are rare spikes, like a lucky lap.
+- Rerolling faster than once every 27 seconds gives proportionally less XP, so spamming can't beat about 55k XP/hr.
+- At max rates, 99 takes about 238 hours.
 - Fake XP drops float up by the XP orb, and level-ups get a game-style chat message.
 - The panel shows your level, progress to the next level, and this session's XP/hr and rerolls/hr.
 

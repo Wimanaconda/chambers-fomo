@@ -13,6 +13,7 @@ class FomoData
 
 	/** Rerolled layouts that got a phantom loot roll. */
 	int rerolls;
+
 	/** Raids the player actually started (no phantom roll for those). */
 	int raidsStarted;
 	/** Rerolls since the last phantom purple. */
@@ -22,6 +23,8 @@ class FomoData
 	String biggestMissName;
 	/** Total XP in the fake Regret skill. */
 	long xp;
+	/** Which XP rates {@link #xp} was earned with; older saves get recomputed. */
+	int xpVersion;
 	/** Phantom purple counts. */
 	Map<Loot, Integer> counts = new EnumMap<>(Loot.class);
 	/** Phantom common loot totals. */
