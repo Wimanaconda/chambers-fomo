@@ -132,6 +132,17 @@ public interface ChambersFomoConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showXpDrops",
+		name = "Regret XP drops",
+		description = "Show fake XP drops for the Regret skill when you reroll",
+		position = 4
+	)
+	default boolean showXpDrops()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "chatMessages",
 		name = "Chat message on purple",
 		description = "Post a game chat message when a rerolled layout would have given a purple",

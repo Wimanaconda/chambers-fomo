@@ -14,16 +14,19 @@ import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.ui.components.ProgressBar;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.QuantityFormatter;
 
@@ -37,6 +40,15 @@ class FomoPanel extends PluginPanel
 	private final ItemManager itemManager;
 
 	private final JLabel notice = new JLabel();
+	private final JLabel skillLevel = new JLabel();
+	private final ProgressBar skillBar = new ProgressBar();
+	private final JLabel totalXp = value();
+	private final JLabel xpToLevel = value();
+	private final JLabel sessionXpLabel = value();
+	private final JLabel xpPerHour = value();
+	private final JLabel rerollsPerHour = value();
+	private final Timer clock;
+	private Session session = new Session(0, 0, 0);
 	private final JLabel rerolls = value();
 	private final JLabel started = value();
 	private final JLabel purples = value();
@@ -68,6 +80,34 @@ class FomoPanel extends PluginPanel
 
 		notice.setForeground(GOLD);
 		add(left(notice));
+		add(Box.createVerticalStrut(6));
+
+		// The fake skill.
+		JPanel skill = new JPanel();
+		skill.setLayout(new BoxLayout(skill, BoxLayout.Y_AXIS));
+		skill.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		skill.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 3, 0, 0, PURPLE), new EmptyBorder(6, 6, 6, 6)));
+		skillLevel.setIcon(new ImageIcon(ChambersFomoPlugin.icon()));
+		skillLevel.setFont(FontManager.getRunescapeBoldFont().deriveFont(18f));
+		skillLevel.setForeground(Color.WHITE);
+		skill.add(left(skillLevel));
+		skill.add(Box.createVerticalStrut(4));
+		skillBar.setForeground(new Color(150, 60, 220));
+		skillBar.setBackground(new Color(45, 30, 55));
+		skillBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 16));
+		skillBar.setPreferredSize(new Dimension(200, 16));
+		skill.add(left(skillBar));
+		skill.add(Box.createVerticalStrut(4));
+		JPanel skillStats = new JPanel(new GridLayout(0, 2, 4, 3));
+		skillStats.setOpaque(false);
+		stat(skillStats, "Total XP", totalXp);
+		stat(skillStats, "XP to level", xpToLevel);
+		stat(skillStats, "Session XP", sessionXpLabel);
+		stat(skillStats, "XP/hr", xpPerHour);
+		stat(skillStats, "Rerolls/hr", rerollsPerHour);
+		skill.add(left(skillStats));
+		add(left(skill));
 		add(Box.createVerticalStrut(6));
 
 		JPanel stats = new JPanel(new GridLayout(0, 2, 4, 3));
@@ -106,6 +146,9 @@ class FomoPanel extends PluginPanel
 		tests.add(button("Elder maul", () -> plugin.testPopup(Loot.ELDER_MAUL)));
 		tests.add(button("Real-odds reroll", plugin::testReroll));
 		tests.add(button("Test sound", plugin::testSound));
+		tests.add(button("XP drop", plugin::testXpDrop));
+		tests.add(button("Level up", plugin::testLevelUp));
+		tests.add(button("Reset XP/hr", plugin::resetSession));
 		add(left(tests));
 		JLabel testNote = new JLabel("<html>Tests are not saved. The popup shows while logged in.</html>");
 		testNote.setForeground(ColorScheme.MEDIUM_GRAY_COLOR);
@@ -129,12 +172,83 @@ class FomoPanel extends PluginPanel
 			}
 		});
 		add(left(reset));
+
+		// XP/hr keeps moving between rerolls.
+		clock = new Timer(1000, e -> updateRates());
+	}
+
+	/** This session's numbers for XP/hr. */
+	static final class Session
+	{
+		final long start;
+		final long xp;
+		final int rerolls;
+
+		Session(long start, long xp, int rerolls)
+		{
+			this.start = start;
+			this.xp = xp;
+			this.rerolls = rerolls;
+		}
+	}
+
+	@Override
+	public void onActivate()
+	{
+		clock.start();
+	}
+
+	@Override
+	public void onDeactivate()
+	{
+		clock.stop();
+	}
+
+	private void updateRates()
+	{
+		sessionXpLabel.setText(QuantityFormatter.formatNumber(session.xp));
+		if (session.start == 0)
+		{
+			xpPerHour.setText("0");
+			rerollsPerHour.setText("0");
+			return;
+		}
+		// At least a minute, so the first reroll doesn't show millions per hour.
+		double hours = Math.max(60_000, System.currentTimeMillis() - session.start) / 3_600_000.0;
+		xpPerHour.setText(QuantityFormatter.formatNumber((long) (session.xp / hours)));
+		rerollsPerHour.setText(String.valueOf((long) (session.rerolls / hours)));
 	}
 
 	/** Called on the Swing thread with a copy of the saved data. */
 	void update(FomoData data, Map<Loot, Long> prices, Map<CommonLoot, Long> commonPrices,
-		double chancePerRaid, boolean loggedIn)
+		double chancePerRaid, boolean loggedIn, Session session)
 	{
+		this.session = session;
+		int level = RegretSkill.levelFor(data.xp);
+		skillLevel.setText(" " + RegretSkill.NAME + "  -  Level " + level);
+		totalXp.setText(QuantityFormatter.formatNumber(data.xp));
+		if (level >= RegretSkill.MAX_LEVEL)
+		{
+			skillBar.setMaximumValue(1);
+			skillBar.setValue(1);
+			skillBar.setLeftLabel("Lvl 99");
+			skillBar.setRightLabel("200M");
+			skillBar.setCenterLabel("Maxed. Sadly.");
+			xpToLevel.setText("-");
+		}
+		else
+		{
+			long from = RegretSkill.xpForLevel(level);
+			long to = RegretSkill.xpForLevel(level + 1);
+			skillBar.setMaximumValue((int) (to - from));
+			skillBar.setValue((int) (data.xp - from));
+			skillBar.setLeftLabel("Lvl " + level);
+			skillBar.setRightLabel("Lvl " + (level + 1));
+			skillBar.setCenterLabel((int) (100.0 * (data.xp - from) / (to - from)) + "%");
+			xpToLevel.setText(QuantityFormatter.formatNumber(to - data.xp));
+		}
+		updateRates();
+
 		notice.setText(loggedIn ? "" : "<html>Log in to load this account's regrets.</html>");
 
 		int purpleCount = 0;
@@ -265,7 +379,9 @@ class FomoPanel extends PluginPanel
 			? "<font color='#c878ff'><b>" + escape(loot.toString()) + "</b></font>"
 			: "<font color='#8a8a8a'>" + (common.length() == 0 ? "nothing" : escape(common.toString())) + "</font>";
 		JLabel text = new JLabel("<html><font color='#a0a0a0'>#" + number + " &middot; "
-			+ time.format(new Date(roll.time)) + "</font><br>"
+			+ time.format(new Date(roll.time))
+			+ (roll.xp > 0 ? " &middot; <font color='#c878ff'>+" + QuantityFormatter.formatNumber(roll.xp) + " xp</font>" : "")
+			+ "</font><br>"
 			+ escape(layout) + "<br>&rarr; " + result + "</html>");
 		text.setFont(FontManager.getRunescapeSmallFont());
 		row.add(text, BorderLayout.CENTER);

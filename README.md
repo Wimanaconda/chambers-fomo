@@ -30,15 +30,25 @@ Set your usual points (and team points, for team raids) in the plugin settings. 
 
 "GP left behind" counts purples and common loot at current GE prices. Untradeables (pet, dark relic, torn prayer scroll, clue) count as 0.
 
+## The Regret skill
+
+Every reroll trains **Regret**, a fake skill on the real XP curve (99 at 13,034,431 XP, capped at 200M):
+
+- 25 XP for the effort of scouting, plus 1 XP per 100 gp the layout would have given you.
+- An Olmlet adds 500,000 XP, since a pet has no price.
+- Fake XP drops float up by the XP orb, and level-ups get a game-style chat message.
+- The panel shows your level, progress to the next level, and this session's XP/hr and rerolls/hr.
+
 ## Panel
 
 The sidebar panel shows:
 
+- your Regret level, XP and XP/hr
 - how many layouts you have rerolled, and how much GP you left behind
 - a phantom collection log
 - a phantom common loot pile, most valuable first
 - your last 5 rerolls, with their layouts and loot
-- test buttons that show each kind of popup, plus a real-odds reroll and a sound test
+- test buttons that show each kind of popup, plus a real-odds reroll, a sound test, an XP drop and a level-up
 
 ## Development
 

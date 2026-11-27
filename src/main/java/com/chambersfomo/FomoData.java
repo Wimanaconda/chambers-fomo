@@ -20,6 +20,8 @@ class FomoData
 	/** The worst miss so far, in gp at the time it happened. */
 	long biggestMissGp;
 	String biggestMissName;
+	/** Total XP in the fake Regret skill. */
+	long xp;
 	/** Phantom purple counts. */
 	Map<Loot, Integer> counts = new EnumMap<>(Loot.class);
 	/** Phantom common loot totals. */
@@ -36,6 +38,8 @@ class FomoData
 		List<Loot> loot = new ArrayList<>();
 		/** Common loot, only when there was no purple. */
 		List<Drop> common = new ArrayList<>();
+		/** Regret XP this reroll gave. */
+		long xp;
 	}
 
 	static class Drop

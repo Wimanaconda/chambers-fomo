@@ -25,6 +25,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.SoundEffectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
@@ -81,6 +82,9 @@ public class ChambersFomoPlugin extends Plugin
 	private PhantomPopupOverlay popupOverlay;
 
 	@Inject
+	private XpDropOverlay xpDropOverlay;
+
+	@Inject
 	private ClientToolbar clientToolbar;
 
 	@Inject
@@ -98,6 +102,11 @@ public class ChambersFomoPlugin extends Plugin
 	private FomoPanel panel;
 	private NavigationButton navButton;
 	private FomoData data = new FomoData();
+
+	/** This session's Regret XP, for XP/hr. The session starts at the first XP gained. */
+	private long sessionStart;
+	private long sessionXp;
+	private int sessionRerolls;
 	private boolean profileLoaded;
 
 	/** The in-raid varbit as last seen. */
@@ -116,6 +125,8 @@ public class ChambersFomoPlugin extends Plugin
 	protected void startUp()
 	{
 		overlayManager.add(popupOverlay);
+		xpDropOverlay.setIcon(icon());
+		overlayManager.add(xpDropOverlay);
 		panel = new FomoPanel(this, itemManager);
 		navButton = NavigationButton.builder()
 			.tooltip("Chambers FOMO")
@@ -137,6 +148,8 @@ public class ChambersFomoPlugin extends Plugin
 	protected void shutDown()
 	{
 		overlayManager.remove(popupOverlay);
+		overlayManager.remove(xpDropOverlay);
+		xpDropOverlay.clear();
 		popupOverlay.clear();
 		clientToolbar.removeNavigation(navButton);
 		panel = null;
@@ -149,6 +162,9 @@ public class ChambersFomoPlugin extends Plugin
 	@Subscribe
 	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
 	{
+		sessionStart = 0;
+		sessionXp = 0;
+		sessionRerolls = 0;
 		loadData();
 	}
 
@@ -269,7 +285,19 @@ public class ChambersFomoPlugin extends Plugin
 		roll.common = raidLoot.common;
 		pendingLayout = null;
 
+		long gp = 0;
+		for (Loot loot : roll.loot)
+		{
+			gp += priceOf(loot);
+		}
+		for (FomoData.Drop drop : roll.common)
+		{
+			gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
+		}
+		roll.xp = RegretSkill.xpForRoll(gp, roll.loot.contains(Loot.OLMLET));
+
 		data.add(roll);
+		gainXp(roll.xp);
 		for (Loot loot : roll.loot)
 		{
 			long price = priceOf(loot);
@@ -333,7 +361,71 @@ public class ChambersFomoPlugin extends Plugin
 		}
 	}
 
+	/** Adds Regret XP, shows the drop and announces level-ups. Client thread. */
+	private void gainXp(long xp)
+	{
+		int before = RegretSkill.levelFor(data.xp);
+		data.xp = Math.min(RegretSkill.MAX_XP, data.xp + xp);
+		int after = RegretSkill.levelFor(data.xp);
+
+		long now = System.currentTimeMillis();
+		if (sessionStart == 0)
+		{
+			sessionStart = now;
+		}
+		sessionXp += xp;
+		sessionRerolls++;
+
+		if (config.showXpDrops())
+		{
+			xpDropOverlay.drop(xp);
+		}
+		if (after > before)
+		{
+			announceLevel(after, false);
+		}
+	}
+
+	private void announceLevel(int level, boolean test)
+	{
+		String text = level >= RegretSkill.MAX_LEVEL
+			? "Congratulations, you've reached the highest possible " + RegretSkill.NAME
+				+ " level of 99. You may now buy a Skillcape of Regret. It is not for you."
+			: "Congratulations, you've just advanced your " + RegretSkill.NAME + " level. You are now level " + level + ".";
+		chat(new ChatMessageBuilder()
+			.append(ChatColorType.HIGHLIGHT).append(test ? "[Chambers FOMO test] " : "")
+			.append(ChatColorType.HIGHLIGHT).append(text)
+			.build());
+		int volume = Math.round(config.soundVolume() * 127 / 100f);
+		if (volume > 0)
+		{
+			client.playSoundEffect(SoundEffectID.BLING4, volume);
+		}
+	}
+
 	// ---- Called by the panel's buttons (on the Swing thread) ----
+
+	void testXpDrop()
+	{
+		long xp = RegretSkill.xpForRoll(250_000 + random.nextInt(2_000_000), false);
+		clientThread.invokeLater(() -> xpDropOverlay.drop(xp));
+	}
+
+	void testLevelUp()
+	{
+		clientThread.invokeLater(() -> announceLevel(Math.min(RegretSkill.MAX_LEVEL, RegretSkill.levelFor(data.xp) + 1), true));
+	}
+
+	void resetSession()
+	{
+		clientThread.invokeLater(() ->
+		{
+			sessionStart = 0;
+			sessionXp = 0;
+			sessionRerolls = 0;
+			refreshPanel();
+		});
+	}
 
 	void testPopup(Loot loot)
 	{
@@ -430,7 +522,8 @@ public class ChambersFomoPlugin extends Plugin
 		}
 		double chance = LootSimulator.chanceOfYourPurple(config.personalPoints(), config.teamPoints());
 		boolean loaded = profileLoaded;
-		SwingUtilities.invokeLater(() -> p.update(copy, prices, commonPrices, chance, loaded));
+		FomoPanel.Session session = new FomoPanel.Session(sessionStart, sessionXp, sessionRerolls);
+		SwingUtilities.invokeLater(() -> p.update(copy, prices, commonPrices, chance, loaded, session));
 	}
 
 	private long priceOf(Loot loot)
@@ -477,7 +570,7 @@ public class ChambersFomoPlugin extends Plugin
 	}
 
 	/** A little glowing purple orb for the sidebar. */
-	private static BufferedImage icon()
+	static BufferedImage icon()
 	{
 		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();
