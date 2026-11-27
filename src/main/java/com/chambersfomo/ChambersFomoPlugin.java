@@ -1,0 +1,472 @@
+package com.chambersfomo;
+
+import com.google.gson.Gson;
+import com.google.inject.Provides;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.ClientTick;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.VarbitChanged;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.raids.Raid;
+import net.runelite.client.plugins.raids.RaidRoom;
+import net.runelite.client.plugins.raids.RoomType;
+import net.runelite.client.plugins.raids.events.RaidScouted;
+import net.runelite.client.plugins.raids.solver.Layout;
+import net.runelite.client.plugins.raids.solver.Room;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.QuantityFormatter;
+import net.runelite.client.util.Text;
+
+@Slf4j
+@PluginDescriptor(
+	name = "Chambers FOMO",
+	description = "Tracks every Chambers of Xeric layout you reroll and shows the purples you would have got",
+	tags = {"cox", "chambers", "xeric", "raids", "reroll", "loot", "purple", "fomo"}
+)
+public class ChambersFomoPlugin extends Plugin
+{
+	private static final String DATA_KEY = "data";
+	private static final String RAID_START_MESSAGE = "The raid has begun!";
+	private static final String SAMPLE_LAYOUT = "Tekton, Vasa, Crabs, Guardians, Thieving, Mystics";
+
+	@Inject
+	private Client client;
+
+	@Inject
+	private ClientThread clientThread;
+
+	@Inject
+	private ConfigManager configManager;
+
+	@Inject
+	private ChambersFomoConfig config;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private PhantomPopupOverlay popupOverlay;
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
+	@Inject
+	private ItemManager itemManager;
+
+	@Inject
+	private ChatMessageManager chatMessageManager;
+
+	@Inject
+	private Gson gson;
+
+	private final Random random = new Random();
+	private final LootSimulator simulator = new LootSimulator(random);
+
+	private FomoPanel panel;
+	private NavigationButton navButton;
+	private FomoData data = new FomoData();
+	private boolean profileLoaded;
+
+	/** The in-raid varbit as last seen. */
+	private boolean inRaid;
+	/** A layout is loaded that has not been started, so leaving it counts as a reroll. */
+	private boolean pendingRoll;
+	private String pendingLayout;
+
+	@Provides
+	ChambersFomoConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(ChambersFomoConfig.class);
+	}
+
+	@Override
+	protected void startUp()
+	{
+		overlayManager.add(popupOverlay);
+		panel = new FomoPanel(this, itemManager);
+		navButton = NavigationButton.builder()
+			.tooltip("Chambers FOMO")
+			.icon(icon())
+			.priority(8)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navButton);
+
+		clientThread.invokeLater(() ->
+		{
+			inRaid = client.getGameState() == GameState.LOGGED_IN
+				&& client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON) == 1;
+			loadData();
+		});
+	}
+
+	@Override
+	protected void shutDown()
+	{
+		overlayManager.remove(popupOverlay);
+		popupOverlay.clear();
+		clientToolbar.removeNavigation(navButton);
+		panel = null;
+		navButton = null;
+		pendingRoll = false;
+		pendingLayout = null;
+		inRaid = false;
+	}
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		loadData();
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (ChambersFomoConfig.GROUP.equals(event.getGroup()) && !DATA_KEY.equals(event.getKey()))
+		{
+			clientThread.invokeLater(this::refreshPanel);
+		}
+	}
+
+	@Subscribe
+	public void onVarbitChanged(VarbitChanged event)
+	{
+		if (event.getVarbitId() != VarbitID.RAIDS_CLIENT_INDUNGEON)
+		{
+			return;
+		}
+
+		boolean nowIn = event.getValue() == 1;
+		if (nowIn && !inRaid && !pendingRoll)
+		{
+			// A fresh raid instance: a new layout roll.
+			pendingRoll = true;
+			pendingLayout = null;
+		}
+		else if (!nowIn && inRaid)
+		{
+			resolvePending();
+		}
+		inRaid = nowIn;
+	}
+
+	@Subscribe
+	public void onRaidScouted(RaidScouted event)
+	{
+		// The core Chambers of Xeric plugin found the layout. It can fire before or after the varbit.
+		String layout = layoutOf(event.getRaid());
+		if (layout == null)
+		{
+			return;
+		}
+		if (!pendingRoll && client.getVarbitValue(VarbitID.RAIDS_CLIENT_PROGRESS) == 0)
+		{
+			pendingRoll = true;
+			pendingLayout = null;
+		}
+		if (pendingRoll && (event.isFirstScout() || pendingLayout == null))
+		{
+			pendingLayout = layout;
+		}
+	}
+
+	@Subscribe
+	public void onChatMessage(ChatMessage event)
+	{
+		if (event.getType() != ChatMessageType.FRIENDSCHATNOTIFICATION
+			&& event.getType() != ChatMessageType.GAMEMESSAGE)
+		{
+			return;
+		}
+		if (pendingRoll && RAID_START_MESSAGE.equals(Text.removeTags(event.getMessage())))
+		{
+			// They committed to this layout, so it rolls real loot instead of phantom loot.
+			pendingRoll = false;
+			pendingLayout = null;
+			data.raidsStarted++;
+			save();
+		}
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		GameState state = event.getGameState();
+		if (state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
+		{
+			// Logging out drops you from the raid, but the profile is already gone, so it is not counted.
+			pendingRoll = false;
+			pendingLayout = null;
+			inRaid = false;
+		}
+	}
+
+	@Subscribe
+	public void onClientTick(ClientTick event)
+	{
+		List<Integer> sounds = popupOverlay.dueSounds(System.currentTimeMillis());
+		if (sounds.isEmpty())
+		{
+			return;
+		}
+		int volume = Math.round(config.soundVolume() * 127 / 100f);
+		if (volume <= 0)
+		{
+			return;
+		}
+		for (int id : sounds)
+		{
+			client.playSoundEffect(id, volume);
+		}
+	}
+
+	private void resolvePending()
+	{
+		if (!pendingRoll)
+		{
+			return;
+		}
+		pendingRoll = false;
+
+		FomoData.Roll roll = new FomoData.Roll();
+		roll.time = System.currentTimeMillis();
+		roll.layout = pendingLayout;
+		roll.loot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
+		pendingLayout = null;
+
+		data.add(roll);
+		for (Loot loot : roll.loot)
+		{
+			long price = priceOf(loot);
+			if (price > data.biggestMissGp)
+			{
+				data.biggestMissGp = price;
+				data.biggestMissName = loot.getDisplayName();
+			}
+		}
+		save();
+		announce(roll.loot, roll.layout, false);
+	}
+
+	private void announce(List<Loot> loot, String layout, boolean test)
+	{
+		String prefix = test ? "[Chambers FOMO test] " : "[Chambers FOMO] ";
+		if (loot.isEmpty())
+		{
+			if (config.chatDryRolls() || test)
+			{
+				chat(new ChatMessageBuilder()
+					.append(ChatColorType.HIGHLIGHT).append(prefix)
+					.append(ChatColorType.NORMAL)
+					.append("That layout would have given you... nothing. You're fine. Probably.")
+					.build());
+			}
+			return;
+		}
+
+		for (Loot l : loot)
+		{
+			String quip = Quips.forLoot(l, random);
+			if (config.chatMessages() || test)
+			{
+				chat(new ChatMessageBuilder()
+					.append(ChatColorType.HIGHLIGHT).append(prefix)
+					.append(ChatColorType.NORMAL).append("That layout would have given you ")
+					.append(Color.MAGENTA, l.getDisplayName())
+					.append(ChatColorType.NORMAL).append(" (" + priceText(l) + "). " + quip)
+					.build());
+			}
+			if (config.showPopup() && (l.getTier() != Loot.Tier.SCROLL || config.popupScrolls() || test))
+			{
+				String footer = (layout != null ? "Rerolled: " + layout : "Rerolled layout")
+					+ (test ? "  (test popup)" : "");
+				popupOverlay.show(new PhantomPopupOverlay.Popup(
+					l, quip, priceText(l), footer, config.popupSeconds() * 1000, config.sound()));
+			}
+		}
+	}
+
+	// ---- Called by the panel's buttons (on the Swing thread) ----
+
+	void testPopup(Loot loot)
+	{
+		clientThread.invokeLater(() -> announce(List.of(loot), SAMPLE_LAYOUT, true));
+	}
+
+	void testRandomPurple()
+	{
+		clientThread.invokeLater(() -> announce(List.of(simulator.rollTable()), SAMPLE_LAYOUT, true));
+	}
+
+	/** Rolls a real-odds raid without saving it. Usually shows nothing, just like real life. */
+	void testReroll()
+	{
+		clientThread.invokeLater(() -> announce(
+			simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode()), SAMPLE_LAYOUT, true));
+	}
+
+	void testSound()
+	{
+		ChambersFomoConfig.FomoSound sound = config.sound();
+		int volume = Math.round(config.soundVolume() * 127 / 100f);
+		clientThread.invokeLater(() ->
+		{
+			if (sound.getIds().length > 0)
+			{
+				client.playSoundEffect(sound.getIds()[0], volume);
+			}
+		});
+	}
+
+	void resetHistory()
+	{
+		clientThread.invokeLater(() ->
+		{
+			data = new FomoData();
+			save();
+		});
+	}
+
+	// ---- Saving and the panel ----
+
+	private void loadData()
+	{
+		String json = configManager.getRSProfileConfiguration(ChambersFomoConfig.GROUP, DATA_KEY);
+		profileLoaded = configManager.getRSProfileKey() != null;
+		FomoData loaded = null;
+		if (json != null)
+		{
+			try
+			{
+				loaded = gson.fromJson(json, FomoData.class);
+			}
+			catch (RuntimeException e)
+			{
+				log.warn("Could not read saved Chambers FOMO data", e);
+			}
+		}
+		data = loaded == null ? new FomoData() : loaded.fixNulls();
+		refreshPanel();
+	}
+
+	private void save()
+	{
+		if (configManager.getRSProfileKey() != null)
+		{
+			configManager.setRSProfileConfiguration(ChambersFomoConfig.GROUP, DATA_KEY, gson.toJson(data));
+		}
+		refreshPanel();
+	}
+
+	/** Builds a snapshot on the client thread (prices need it) and hands it to the panel. */
+	private void refreshPanel()
+	{
+		FomoPanel p = panel;
+		if (p == null)
+		{
+			return;
+		}
+		FomoData copy = gson.fromJson(gson.toJson(data), FomoData.class).fixNulls();
+		Map<Loot, Long> prices = new EnumMap<>(Loot.class);
+		for (Loot loot : Loot.values())
+		{
+			prices.put(loot, priceOf(loot));
+		}
+		double chance = LootSimulator.chanceOfYourPurple(config.personalPoints(), config.teamPoints());
+		boolean loaded = profileLoaded;
+		SwingUtilities.invokeLater(() -> p.update(copy, prices, chance, loaded));
+	}
+
+	private long priceOf(Loot loot)
+	{
+		return itemManager.getItemPrice(loot.getItemId());
+	}
+
+	private String priceText(Loot loot)
+	{
+		long price = priceOf(loot);
+		if (price <= 0)
+		{
+			return "priceless, and not yours";
+		}
+		return QuantityFormatter.quantityToStackSize(price) + " gp";
+	}
+
+	private void chat(String message)
+	{
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.GAMEMESSAGE)
+			.runeLiteFormattedMessage(message)
+			.build());
+	}
+
+	/** The combat and puzzle rooms of a scouted raid, in order. */
+	private static String layoutOf(Raid raid)
+	{
+		if (raid == null || raid.getLayout() == null)
+		{
+			return null;
+		}
+		Layout layout = raid.getLayout();
+		List<String> names = new ArrayList<>();
+		for (Room room : layout.getRooms())
+		{
+			RaidRoom raidRoom = raid.getRoom(room.getPosition());
+			if (raidRoom != null && Arrays.asList(RoomType.COMBAT, RoomType.PUZZLE).contains(raidRoom.getType()))
+			{
+				names.add(raidRoom.getName());
+			}
+		}
+		return names.isEmpty() ? null : String.join(", ", names);
+	}
+
+	/** A little glowing purple orb for the sidebar. */
+	private static BufferedImage icon()
+	{
+		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = img.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setPaint(new GradientPaint(0, 0, new Color(225, 160, 255), 16, 16, new Color(110, 20, 170)));
+		g.fill(new Ellipse2D.Float(1.5f, 1.5f, 13, 13));
+		g.setStroke(new BasicStroke(1.2f));
+		g.setColor(new Color(255, 205, 70));
+		g.draw(new Ellipse2D.Float(1.5f, 1.5f, 13, 13));
+		g.setColor(Color.WHITE);
+		g.fill(new Ellipse2D.Float(4.5f, 4f, 3.5f, 3.5f));
+		g.dispose();
+		return img;
+	}
+}
