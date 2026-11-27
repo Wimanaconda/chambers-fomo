@@ -42,6 +42,13 @@ Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 
 - Fake XP drops float up by the XP orb, and level-ups get a game-style chat message.
 - The panel shows your level, progress to the next level, and this session's XP/hr and rerolls/hr.
 
+## The popup
+
+The popup is drawn as the Chambers of Xeric reward chest window, using the game's own interface sprites and real item icons.
+
+- **Purple:** the chest shows the item big on a glowing slot. Around the window are a purple and gold glow, spinning light rays, sparkles, a light chasing round the border, a wavy header, and the joke typed out underneath, with the bling sound.
+- **Common loot:** the chest shows the two items with their quantities for 2 seconds (configurable), quietly. The next roll replaces it, a purple cuts it short, and it never blocks clicks. Turn off "Common loot chest" to hide it.
+
 ## Panel
 
 The sidebar panel shows:
@@ -51,7 +58,7 @@ The sidebar panel shows:
 - a phantom collection log
 - a phantom common loot pile, most valuable first
 - your last 5 rerolls, with their layouts and loot
-- test buttons that show each kind of popup, plus a real-odds reroll, a sound test, an XP drop and a level-up
+- test buttons that show each kind of popup, a common loot chest, plus a real-odds reroll, a sound test, an XP drop and a level-up
 
 ## Development
 

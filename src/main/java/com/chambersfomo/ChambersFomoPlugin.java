@@ -324,6 +324,7 @@ public class ChambersFomoPlugin extends Plugin
 		String prefix = test ? "[Chambers FOMO test] " : "[Chambers FOMO] ";
 		if (loot.isEmpty())
 		{
+			showCommonChest(common, test);
 			if ((config.chatDryRolls() || test) && !common.isEmpty())
 			{
 				StringBuilder items = new StringBuilder();
@@ -347,25 +348,73 @@ public class ChambersFomoPlugin extends Plugin
 			return;
 		}
 
+		// One chest per roll, headlined by its rarest item.
+		Loot headline = loot.get(0);
+		long total = 0;
+		List<int[]> items = new ArrayList<>();
 		for (Loot l : loot)
 		{
-			String quip = Quips.forLoot(l, random);
+			if (rank(l) > rank(headline))
+			{
+				headline = l;
+			}
+			total += priceOf(l);
+			items.add(new int[]{l.getItemId(), 1});
+		}
+		String quip = Quips.forLoot(headline, random);
+		for (Loot l : loot)
+		{
 			if (config.chatMessages() || test)
 			{
 				chat(new ChatMessageBuilder()
 					.append(ChatColorType.HIGHLIGHT).append(prefix)
 					.append(ChatColorType.NORMAL).append("That layout would have given you ")
 					.append(Color.MAGENTA, l.getDisplayName())
-					.append(ChatColorType.NORMAL).append(" (" + priceText(l) + "). " + quip)
+					.append(ChatColorType.NORMAL).append(" (" + priceText(l) + "). " + (l == headline ? quip : ""))
 					.build());
 			}
-			if (config.showPopup() && (l.getTier() != Loot.Tier.SCROLL || config.popupScrolls() || test))
-			{
-				String footer = (layout != null ? "Rerolled: " + layout : "Rerolled layout")
-					+ (test ? "  (test popup)" : "");
-				popupOverlay.show(new PhantomPopupOverlay.Popup(
-					l, quip, priceText(l), footer, config.popupSeconds() * 1000, config.sound()));
-			}
+		}
+		if (config.showPopup() && (headline.getTier() != Loot.Tier.SCROLL || config.popupScrolls() || test))
+		{
+			String footer = (layout != null ? "Rerolled: " + layout : "Rerolled layout")
+				+ (test ? "  (test popup)" : "");
+			String value = total > 0 ? "Value: " + QuantityFormatter.quantityToStackSize(total) + " gp" : "Value: priceless";
+			popupOverlay.show(new PhantomPopupOverlay.Popup(
+				items, headline, quip, value, footer, config.popupSeconds() * 1000, config.sound()));
+		}
+	}
+
+	/** Shows the brief common-loot chest. */
+	private void showCommonChest(List<FomoData.Drop> common, boolean test)
+	{
+		if (common.isEmpty() || !(config.showCommonPopup() || test))
+		{
+			return;
+		}
+		long total = 0;
+		List<int[]> items = new ArrayList<>();
+		for (FomoData.Drop drop : common)
+		{
+			total += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
+			items.add(new int[]{drop.item.getItemId(), drop.quantity});
+		}
+		popupOverlay.show(new PhantomPopupOverlay.Popup(items, null, Quips.common(random),
+			"Value: " + QuantityFormatter.quantityToStackSize(total) + " gp", null,
+			config.commonPopupSeconds() * 1000, ChambersFomoConfig.FomoSound.NONE));
+	}
+
+	private static int rank(Loot loot)
+	{
+		switch (loot.getTier())
+		{
+			case MEGA:
+				return 3;
+			case PET:
+				return 2;
+			case PURPLE:
+				return 1;
+			default:
+				return 0;
 		}
 	}
 
@@ -448,6 +497,21 @@ public class ChambersFomoPlugin extends Plugin
 	}
 
 	/** Rolls a real-odds raid without saving it. Usually shows nothing, just like real life. */
+	/** Shows a common-loot chest from a real-odds roll that missed the purple. */
+	void testCommonChest()
+	{
+		clientThread.invokeLater(() ->
+		{
+			LootSimulator.RaidLoot loot;
+			do
+			{
+				loot = simulator.roll(config.personalPoints(), config.teamPoints(), false);
+			}
+			while (!loot.uniques.isEmpty());
+			showCommonChest(loot.common, true);
+		});
+	}
+
 	void testReroll()
 	{
 		clientThread.invokeLater(() ->

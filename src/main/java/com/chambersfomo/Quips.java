@@ -55,6 +55,22 @@ final class Quips
 		"You'd have had a pet. You'd have NAMED it.",
 	};
 
+	private static final String[] COMMON = {
+		"Not yours either.",
+		"Also not for you.",
+		"You couldn't even keep the runes.",
+		"Imagine. Just imagine.",
+		"Rerolled into the void.",
+		"Somebody else's herb run now.",
+		"Gone, like your Vasa-free dreams.",
+		"Xeric thanks you for your donation.",
+	};
+
+	static String common(Random random)
+	{
+		return COMMON[random.nextInt(COMMON.length)];
+	}
+
 	private Quips()
 	{
 	}

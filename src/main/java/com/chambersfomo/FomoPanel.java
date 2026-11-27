@@ -144,6 +144,7 @@ class FomoPanel extends PluginPanel
 		tests.add(button("Prayer scroll", () -> plugin.testPopup(Loot.DEXTEROUS_PRAYER_SCROLL)));
 		tests.add(button("Olmlet", () -> plugin.testPopup(Loot.OLMLET)));
 		tests.add(button("Elder maul", () -> plugin.testPopup(Loot.ELDER_MAUL)));
+		tests.add(button("Common chest", plugin::testCommonChest));
 		tests.add(button("Real-odds reroll", plugin::testReroll));
 		tests.add(button("Test sound", plugin::testSound));
 		tests.add(button("XP drop", plugin::testXpDrop));
