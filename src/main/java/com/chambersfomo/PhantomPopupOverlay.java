@@ -42,6 +42,8 @@ class PhantomPopupOverlay extends Overlay
 	private static final int H = 220;
 	private static final int TITLE_H = 28;
 	private static final String TITLE = "Chambers of Xeric";
+	/** Every chest says so, so it can't pass for a real reward screenshot. */
+	private static final String PHANTOM_NOTE = "Phantom loot - not yours";
 
 	// Sprites from the cache (SpriteID gamevals).
 	private static final int SPRITE_BACKING = 297;
@@ -424,6 +426,8 @@ class PhantomPopupOverlay extends Overlay
 			centered(g, p.headline.getDisplayName(), W / 2f, top + 98, new Color(230, 180, 255));
 			g.setFont(FontManager.getRunescapeFont());
 			centered(g, p.value, W / 2f, top + 114, Color.YELLOW);
+			g.setFont(FontManager.getRunescapeSmallFont());
+			centered(g, PHANTOM_NOTE, W / 2f, top + 127, new Color(200, 150, 230));
 			return;
 		}
 
@@ -445,6 +449,7 @@ class PhantomPopupOverlay extends Overlay
 		centered(g, p.value, W / 2f, top + 70, Color.YELLOW);
 		g.setFont(FontManager.getRunescapeSmallFont());
 		centered(g, p.quip, W / 2f, top + 88, new Color(200, 190, 170));
+		centered(g, PHANTOM_NOTE, W / 2f, top + 104, new Color(200, 150, 230));
 	}
 
 	// ---- Rare-loot flash around the window ----
