@@ -51,6 +51,8 @@ class FomoPanel extends PluginPanel
 	private Session session = new Session(0, 0, 0);
 	private final JLabel rerolls = value();
 	private final JLabel started = value();
+	private final JLabel resets = value();
+	private final JLabel expectedLabel = new JLabel("Purple per raid");
 	private final JLabel purples = value();
 	private final JLabel gpMissed = value();
 	private final JLabel gpPurples = value();
@@ -105,7 +107,7 @@ class FomoPanel extends PluginPanel
 		stat(skillStats, "XP to level", xpToLevel);
 		stat(skillStats, "Session XP", sessionXpLabel);
 		stat(skillStats, "XP/hr", xpPerHour);
-		stat(skillStats, "Rerolls/hr", rerollsPerHour);
+		stat(skillStats, "Rolls/hr", rerollsPerHour);
 		skill.add(left(skillStats));
 		skill.add(Box.createVerticalStrut(4));
 		skill.add(left(button("Reset XP/hr", plugin::resetSession)));
@@ -117,12 +119,15 @@ class FomoPanel extends PluginPanel
 		stats.setBorder(new EmptyBorder(6, 6, 6, 6));
 		stat(stats, "Layouts rerolled", rerolls);
 		stat(stats, "Raids actually run", started);
+		stat(stats, "Raids reset", resets);
 		stat(stats, "Purples not for you", purples);
 		stat(stats, "GP left behind", gpMissed);
 		stat(stats, "  from purples", gpPurples);
 		stat(stats, "  from common loot", gpCommon);
-		stat(stats, "Rerolls since purple", dryStreak);
-		stat(stats, "Purple per raid", expected);
+		stat(stats, "Rolls since purple", dryStreak);
+		expectedLabel.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+		stats.add(expectedLabel);
+		stats.add(expected);
 		stat(stats, "Worst miss", worst);
 		add(left(stats));
 
@@ -139,7 +144,7 @@ class FomoPanel extends PluginPanel
 		add(left(commonGrid));
 
 		add(Box.createVerticalStrut(8));
-		add(left(heading("Recent rerolls")));
+		add(left(heading("Recent rolls")));
 		history.setLayout(new BoxLayout(history, BoxLayout.Y_AXIS));
 		add(left(history));
 
@@ -147,7 +152,7 @@ class FomoPanel extends PluginPanel
 		JButton reset = button("Reset history", () ->
 		{
 			int answer = JOptionPane.showConfirmDialog(this,
-				"Forget every rerolled layout and phantom purple for this account?",
+				"Forget every rerolled layout, reset raid and phantom purple for this account?",
 				"Chambers FOMO", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 			if (answer == JOptionPane.YES_OPTION)
 			{
@@ -204,7 +209,7 @@ class FomoPanel extends PluginPanel
 
 	/** Called on the Swing thread with a copy of the saved data. */
 	void update(FomoData data, Map<Loot, Long> prices, Map<CommonLoot, Long> commonPrices,
-		double chancePerRaid, boolean loggedIn, Session session)
+		double chancePerRaid, boolean challengeMode, boolean loggedIn, Session session)
 	{
 		this.session = session;
 		int level = RegretSkill.levelFor(data.xp);
@@ -253,6 +258,8 @@ class FomoPanel extends PluginPanel
 
 		rerolls.setText(String.valueOf(data.rerolls));
 		started.setText(String.valueOf(data.raidsStarted));
+		resets.setText(String.valueOf(data.resets));
+		expectedLabel.setText(challengeMode ? "Purple per CM" : "Purple per raid");
 		purples.setText(String.valueOf(purpleCount));
 		gpMissed.setText(QuantityFormatter.quantityToStackSize(gp + commonGp));
 		gpPurples.setText(QuantityFormatter.quantityToStackSize(gp));
@@ -314,12 +321,12 @@ class FomoPanel extends PluginPanel
 		history.removeAll();
 		if (data.history.isEmpty())
 		{
-			JLabel none = new JLabel("<html>No rerolls yet. Go scout a layout you hate.</html>");
+			JLabel none = new JLabel("<html>Nothing yet. Go scout a layout you hate, or reset a CM.</html>");
 			none.setForeground(ColorScheme.MEDIUM_GRAY_COLOR);
 			history.add(left(none));
 		}
 		SimpleDateFormat time = new SimpleDateFormat("MMM d, h:mm a");
-		int n = data.rerolls;
+		int n = data.rerolls + data.resets;
 		for (int i = 0; i < Math.min(HISTORY_SHOWN, data.history.size()); i++)
 		{
 			history.add(left(row(data.history.get(i), n - i, time)));
@@ -358,11 +365,18 @@ class FomoPanel extends PluginPanel
 			common.append(QuantityFormatter.formatNumber(d.quantity)).append(" x ").append(d.item.getDisplayName());
 		}
 		String layout = roll.layout == null ? "Layout not scouted" : roll.layout;
+		if (roll.reset)
+		{
+			layout = (roll.cm ? "CM reset at " : "Reset at ") + ChambersFomoPlugin.runTime(roll.runSeconds)
+				+ (roll.room == null ? "" : " in " + roll.room)
+				+ (roll.layout == null ? "" : ": " + roll.layout);
+		}
 		String result = hit
 			? "<font color='#c878ff'><b>" + escape(loot.toString()) + "</b></font>"
 			: "<font color='#8a8a8a'>" + (common.length() == 0 ? "nothing" : escape(common.toString())) + "</font>";
 		JLabel text = new JLabel("<html><font color='#a0a0a0'>#" + number + " &middot; "
 			+ time.format(new Date(roll.time))
+			+ (roll.points > 0 ? " &middot; " + QuantityFormatter.formatNumber(roll.points) + " pts" : "")
 			+ (roll.xp > 0 ? " &middot; <font color='#c878ff'>+" + QuantityFormatter.formatNumber(roll.xp) + " xp</font>" : "")
 			+ "</font><br>"
 			+ escape(layout) + "<br>&rarr; " + result + "</html>");

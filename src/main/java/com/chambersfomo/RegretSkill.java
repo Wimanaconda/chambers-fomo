@@ -29,6 +29,11 @@ final class RegretSkill
 	/** Untradeable pets have no price, so they give a flat bonus instead. */
 	static final int PET_BONUS_XP = 1_000;
 	static final int FULL_XP_SECONDS = 27;
+	/**
+	 * A reset raid gives this much more than a reroll: you sat through part of a run
+	 * first, so resets come much slower than rerolls and never beat the reroll rate.
+	 */
+	static final double RESET_XP_MULTIPLIER = 1.4;
 
 	/** The XP/hr ceiling at the top, which every level's rate is a share of. */
 	static final int TOP_XP_PER_HOUR = 55_000;
@@ -88,6 +93,12 @@ final class RegretSkill
 			xp = xp * secondsSinceLast / FULL_XP_SECONDS;
 		}
 		return Math.max(1, Math.round(xp));
+	}
+
+	/** XP for one reset raid: like a reroll, but {@link #RESET_XP_MULTIPLIER} times as much. */
+	static long xpForReset(int level, long gpValue, boolean purple, boolean pet, double secondsSinceLast)
+	{
+		return Math.round(xpForRoll(level, gpValue, purple, pet, secondsSinceLast) * RESET_XP_MULTIPLIER);
 	}
 
 	/** The max XP/hr at a level. */

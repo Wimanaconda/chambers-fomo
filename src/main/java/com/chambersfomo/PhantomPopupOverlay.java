@@ -96,6 +96,8 @@ class PhantomPopupOverlay extends Overlay
 		final int[] soundIds;
 		final int[] soundDelays;
 		final List<float[]> sparkles = new ArrayList<>();
+		/** A tiny boss laughing by the chest, after a Challenge Mode reset. */
+		Taunt taunt;
 		long shownAt;
 		int nextSound;
 
@@ -150,6 +152,22 @@ class PhantomPopupOverlay extends Overlay
 		boolean rare()
 		{
 			return headline != null;
+		}
+	}
+
+	/** The tiny boss that turns up to laugh at a Challenge Mode reset. */
+	static final class Taunt
+	{
+		final int itemId;
+		final String name;
+		final String line;
+		BufferedImage image;
+
+		Taunt(int itemId, String name, String line)
+		{
+			this.itemId = itemId;
+			this.name = name;
+			this.line = line;
 		}
 	}
 
@@ -275,6 +293,10 @@ class PhantomPopupOverlay extends Overlay
 			g.translate(-W / 2, -H / 2);
 			drawWindow(g);
 			drawContents(g, p, t, pulse);
+			if (p.taunt != null)
+			{
+				drawTaunt(g, p.taunt, t);
+			}
 
 			if (rare)
 			{
@@ -601,6 +623,89 @@ class PhantomPopupOverlay extends Overlay
 				footer = footer.substring(0, footer.length() - 4) + "..";
 			}
 			centered(g, footer, 0, H / 2f + 62, new Color(200, 180, 220));
+		}
+	}
+
+	// ---- The laughing boss ----
+
+	private static final int TAUNT_START_MS = 250;
+	private static final int LAUGH_MS = 1100;
+	private static final int TAUNT_MS_PER_CHAR = 30;
+	private static final Color OVERHEAD_YELLOW = new Color(255, 255, 0);
+
+	/** The tiny boss to the right of the window, laughing and then saying its line. Window space. */
+	private void drawTaunt(Graphics2D g, Taunt taunt, float t)
+	{
+		float tt = t - TAUNT_START_MS;
+		if (tt < 0)
+		{
+			return;
+		}
+		if (taunt.image == null)
+		{
+			taunt.image = itemManager.getImage(taunt.itemId);
+		}
+
+		float pop = easeOutBack(clamp(tt / 320f));
+		boolean laughing = tt < LAUGH_MS || (tt % 2600) < 500;
+		float hop = laughing ? (float) Math.abs(Math.sin(tt / 85.0)) * 7 : (float) Math.sin(tt / 400.0) * 1.5f;
+		float tilt = laughing ? (float) Math.sin(tt / 60.0) * 0.09f : 0f;
+
+		int size = 2;
+		int dw = 36 * size;
+		int dh = 32 * size;
+		float cx = W + 14 + dw / 2f;
+		float feet = H - 28;
+
+		Graphics2D m = (Graphics2D) g.create();
+		try
+		{
+			// A shadow on the "floor".
+			m.setColor(new Color(0, 0, 0, 90));
+			m.fill(new Ellipse2D.Float(cx - dw * 0.32f * pop, feet - 5, dw * 0.64f * pop, 10));
+
+			m.translate(cx, feet - hop);
+			m.rotate(tilt);
+			m.scale(pop, pop);
+			m.drawImage(taunt.image, -dw / 2, -dh, dw, dh, null);
+		}
+		finally
+		{
+			m.dispose();
+		}
+
+		g.setFont(FontManager.getRunescapeSmallFont());
+		centered(g, taunt.name, cx, feet + 14, TITLE_ORANGE);
+
+		// Overhead chat, like the game's: yellow, black shadow, above the head.
+		g.setFont(FontManager.getRunescapeBoldFont());
+		FontMetrics fm = g.getFontMetrics();
+		float head = feet - dh - 8;
+		if (tt < LAUGH_MS)
+		{
+			String[] has = {"Ha!", "Ha!", "Ha!"};
+			StringBuilder shown = new StringBuilder();
+			for (int i = 0; i < has.length && tt > i * 280; i++)
+			{
+				shown.append(i == 0 ? "" : " ").append(has[i]);
+			}
+			centered(g, shown.toString(), cx, head, OVERHEAD_YELLOW);
+			return;
+		}
+		int chars = Math.min(taunt.line.length(), (int) ((tt - LAUGH_MS) / TAUNT_MS_PER_CHAR));
+		List<String> lines = wrap(taunt.line.substring(0, chars), fm, 150);
+		float y = head - (lines.size() - 1) * fm.getHeight();
+		for (String line : lines)
+		{
+			centered(g, line, cx, y, OVERHEAD_YELLOW);
+			y += fm.getHeight();
+		}
+		// A little "Ha!" now and then while it talks.
+		if (laughing)
+		{
+			float rise = (tt % 2600) / 500f;
+			g.setFont(FontManager.getRunescapeSmallFont());
+			centered(g, "ha", cx + dw / 2f + 4, feet - dh / 2f - rise * 14, withAlpha(OVERHEAD_YELLOW, (int) (255 * (1 - rise))));
 		}
 	}
 

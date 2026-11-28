@@ -22,9 +22,14 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.NPC;
+import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.SoundEffectID;
 import net.runelite.api.gameval.VarbitID;
@@ -64,7 +69,10 @@ public class ChambersFomoPlugin extends Plugin
 {
 	private static final String DATA_KEY = "data";
 	private static final String RAID_START_MESSAGE = "The raid has begun!";
+	private static final String RAID_COMPLETE_MESSAGE = "Congratulations - your raid is complete!";
 	private static final String CHAT_PREFIX = "[Chambers FOMO] ";
+	/** How long a chest with a laughing boss stays up, at least. */
+	private static final int TAUNT_POPUP_MS = 6_000;
 
 	@Inject
 	private Client client;
@@ -140,6 +148,18 @@ public class ChambersFomoPlugin extends Plugin
 	private boolean pendingRoll;
 	private String pendingLayout;
 
+	/** A raid has begun and not finished, so leaving it counts as a reset. */
+	private boolean runStarted;
+	private long runStartAt;
+	private String runLayout;
+	private boolean runCm;
+	/** The boss room you were last near during the run, and whether you died. */
+	private RaidBoss runBoss;
+	private String runRoom;
+	private boolean runDied;
+	/** How close a boss NPC must be to count as the room you're in. */
+	private static final int ROOM_RADIUS = 18;
+
 	@Provides
 	ChambersFomoConfig provideConfig(ConfigManager configManager)
 	{
@@ -183,6 +203,7 @@ public class ChambersFomoPlugin extends Plugin
 		navButton = null;
 		pendingRoll = false;
 		pendingLayout = null;
+		clearRun();
 		inRaid = false;
 	}
 
@@ -221,7 +242,15 @@ public class ChambersFomoPlugin extends Plugin
 		}
 		else if (!nowIn && inRaid)
 		{
-			resolvePending();
+			if (pendingRoll)
+			{
+				resolvePending();
+			}
+			else if (runStarted)
+			{
+				resolveReset();
+			}
+			clearRun();
 		}
 		inRaid = nowIn;
 	}
@@ -254,13 +283,28 @@ public class ChambersFomoPlugin extends Plugin
 		{
 			return;
 		}
-		if (pendingRoll && RAID_START_MESSAGE.equals(Text.removeTags(event.getMessage())))
+		String message = Text.removeTags(event.getMessage());
+		if (RAID_START_MESSAGE.equals(message))
 		{
-			// They committed to this layout, so it rolls real loot instead of phantom loot.
-			pendingRoll = false;
-			pendingLayout = null;
-			data.raidsStarted++;
-			save();
+			// They committed to this layout. It only gets a phantom roll if they leave before the end.
+			runStarted = true;
+			runStartAt = System.currentTimeMillis();
+			runLayout = pendingLayout;
+			runCm = isChallengeModeRaid();
+			log.debug("Raid began: challenge mode varbit {}, layout {}",
+				client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE), runLayout);
+			if (pendingRoll)
+			{
+				pendingRoll = false;
+				pendingLayout = null;
+				data.raidsStarted++;
+				save();
+			}
+		}
+		else if (message.startsWith(RAID_COMPLETE_MESSAGE))
+		{
+			// A real finish, with a real chest. Nothing to regret here.
+			clearRun();
 		}
 	}
 
@@ -273,6 +317,7 @@ public class ChambersFomoPlugin extends Plugin
 			// Logging out drops you from the raid, but the profile is already gone, so it is not counted.
 			pendingRoll = false;
 			pendingLayout = null;
+			clearRun();
 			inRaid = false;
 		}
 	}
@@ -303,29 +348,129 @@ public class ChambersFomoPlugin extends Plugin
 			return;
 		}
 		pendingRoll = false;
+		String layout = pendingLayout;
+		pendingLayout = null;
+		rollPhantom(false, layout, config.challengeMode() || isChallengeModeRaid(), 0);
+	}
 
+	/** They left a raid that had begun, before the end: a speedrun reset, or they left the chat. */
+	private void resolveReset()
+	{
+		boolean cm = runCm || isChallengeModeRaid();
+		ChambersFomoConfig.ResetMode mode = config.rollResets();
+		log.debug("Left a started raid: challenge mode {} (varbit now {}), reset mode {}",
+			cm, client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE), mode);
+		if (mode == ChambersFomoConfig.ResetMode.OFF
+			|| (mode == ChambersFomoConfig.ResetMode.CHALLENGE_MODE && !cm))
+		{
+			return;
+		}
+		int seconds = (int) ((System.currentTimeMillis() - runStartAt) / 1000);
+		PhantomPopupOverlay.Taunt taunt = null;
+		if (cm && config.bossTaunts())
+		{
+			// Only a real Challenge Mode gets laughed at.
+			RaidBoss boss = runBoss != null ? runBoss : RaidBoss.OLM;
+			taunt = new PhantomPopupOverlay.Taunt(runDied ? boss.getAngryItemId() : boss.getItemId(),
+				boss.getMiniName(), boss.line(runDied, random));
+		}
+		pendingTaunt = taunt;
+		pendingRoom = runRoom;
+		rollPhantom(true, runLayout, cm || config.challengeMode(), seconds);
+		pendingTaunt = null;
+		pendingRoom = null;
+	}
+
+	/** Handed from resolveReset to the roll it starts. */
+	private PhantomPopupOverlay.Taunt pendingTaunt;
+	private String pendingRoom;
+
+	/** Keeps track of which boss room you're in, so a reset knows who to send. */
+	@Subscribe
+	public void onGameTick(GameTick event)
+	{
+		if (!runStarted)
+		{
+			return;
+		}
+		Player me = client.getLocalPlayer();
+		if (me == null)
+		{
+			return;
+		}
+		WorldPoint here = me.getWorldLocation();
+		int best = Integer.MAX_VALUE;
+		for (NPC npc : client.getTopLevelWorldView().npcs())
+		{
+			RaidBoss boss = RaidBoss.forNpc(npc.getName());
+			if (boss == null || npc.getWorldLocation().getPlane() != here.getPlane())
+			{
+				continue;
+			}
+			int distance = npc.getWorldLocation().distanceTo2D(here);
+			if (distance <= ROOM_RADIUS && distance < best)
+			{
+				best = distance;
+				runBoss = boss;
+				runRoom = RaidBoss.roomFor(boss, npc.getName());
+			}
+		}
+	}
+
+	@Subscribe
+	public void onActorDeath(ActorDeath event)
+	{
+		if (runStarted && event.getActor() == client.getLocalPlayer())
+		{
+			runDied = true;
+		}
+	}
+
+	private void clearRun()
+	{
+		runStarted = false;
+		runStartAt = 0;
+		runLayout = null;
+		runCm = false;
+		runBoss = null;
+		runRoom = null;
+		runDied = false;
+	}
+
+	/** Whether the game says the current raid is a Challenge Mode. */
+	private boolean isChallengeModeRaid()
+	{
+		return client.getVarbitValue(VarbitID.RAIDS_CHALLENGE_MODE) != 0;
+	}
+
+	private void rollPhantom(boolean reset, String layout, boolean cm, int runSeconds)
+	{
 		FomoData.Roll roll = new FomoData.Roll();
 		roll.time = System.currentTimeMillis();
-		roll.layout = pendingLayout;
-		LootSimulator.RaidLoot raidLoot = simulator.roll(config.personalPoints(), config.teamPoints(), config.challengeMode());
+		roll.layout = layout;
+		roll.reset = reset;
+		roll.cm = cm;
+		roll.runSeconds = runSeconds;
+		roll.room = reset ? pendingRoom : null;
+		int personal = cm ? config.cmPersonalPoints() : config.personalPoints();
+		int team = cm ? config.cmTeamPoints() : config.teamPoints();
+		int variation = config.pointsVariation();
+		if (variation > 0 && personal > 0)
+		{
+			// Anywhere from -variation to +variation, evenly. The team total moves by the same share.
+			int varied = Math.max(0, personal + random.nextInt(2 * variation + 1) - variation);
+			team = team > 0 ? (int) Math.round(team * (double) varied / personal) : 0;
+			personal = varied;
+			roll.points = personal;
+		}
+		LootSimulator.RaidLoot raidLoot = simulator.roll(personal, team, cm);
 		roll.loot = raidLoot.uniques;
 		roll.common = raidLoot.common;
-		pendingLayout = null;
 
-		long gp = 0;
-		for (Loot loot : roll.loot)
-		{
-			gp += priceOf(loot);
-		}
-		for (FomoData.Drop drop : roll.common)
-		{
-			gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
-		}
 		long now = System.currentTimeMillis();
 		double sinceLast = lastRerollAt == 0 ? -1 : (now - lastRerollAt) / 1000.0;
 		lastRerollAt = now;
-		roll.xp = RegretSkill.xpForRoll(RegretSkill.levelFor(data.xp), gp,
-			!roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), sinceLast);
+		roll.xp = xpFor(roll, RegretSkill.levelFor(data.xp), sinceLast);
 
 		data.add(roll);
 		gainXp(roll.xp);
@@ -339,14 +484,64 @@ public class ChambersFomoPlugin extends Plugin
 			}
 		}
 		save();
-		announce(roll.loot, roll.common, roll.layout);
+		announce(roll);
 	}
 
-	private void announce(List<Loot> loot, List<FomoData.Drop> common, String layout)
+	/** Regret XP for a roll at a level, from what its loot is worth today. */
+	private long xpFor(FomoData.Roll roll, int level, double sinceLast)
 	{
+		long gp = 0;
+		for (Loot loot : roll.loot)
+		{
+			gp += priceOf(loot);
+		}
+		for (FomoData.Drop drop : roll.common)
+		{
+			gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
+		}
+		boolean purple = !roll.loot.isEmpty();
+		boolean pet = roll.loot.contains(Loot.OLMLET);
+		return roll.reset
+			? RegretSkill.xpForReset(level, gp, purple, pet, sinceLast)
+			: RegretSkill.xpForRoll(level, gp, purple, pet, sinceLast);
+	}
+
+	/** "That layout" for a reroll, "Finishing that Challenge Mode" for a reset. */
+	private static String whatWouldHave(FomoData.Roll roll)
+	{
+		if (!roll.reset)
+		{
+			return "That layout would have given you ";
+		}
+		return roll.cm
+			? "Finishing that Challenge Mode would have given you "
+			: "Finishing that raid would have given you ";
+	}
+
+	private static String footerFor(FomoData.Roll roll)
+	{
+		String points = roll.points > 0 ? QuantityFormatter.formatNumber(roll.points) + " pts - " : "";
+		if (!roll.reset)
+		{
+			return points + (roll.layout != null ? "Rerolled: " + roll.layout : "Rerolled layout");
+		}
+		String what = (roll.cm ? "CM reset at " : "Reset at ") + runTime(roll.runSeconds)
+			+ (roll.room == null ? "" : " in " + roll.room);
+		return points + (roll.layout != null ? what + " - " + roll.layout : what);
+	}
+
+	static String runTime(int seconds)
+	{
+		return String.format("%d:%02d", seconds / 60, seconds % 60);
+	}
+
+	private void announce(FomoData.Roll roll)
+	{
+		List<Loot> loot = roll.loot;
+		List<FomoData.Drop> common = roll.common;
 		if (loot.isEmpty())
 		{
-			showCommonChest(common);
+			showCommonChest(common, roll.reset ? Quips.resetCommon(random) : Quips.common(random), pendingTaunt);
 			if (config.chatDryRolls() && !common.isEmpty())
 			{
 				StringBuilder items = new StringBuilder();
@@ -363,7 +558,7 @@ public class ChambersFomoPlugin extends Plugin
 				chat(new ChatMessageBuilder()
 					.append(ChatColorType.HIGHLIGHT).append(CHAT_PREFIX)
 					.append(ChatColorType.NORMAL)
-					.append("No purple. That layout would have given you " + items
+					.append("No purple. " + whatWouldHave(roll) + items
 						+ " (" + QuantityFormatter.quantityToStackSize(gp) + " gp). Also not yours.")
 					.build());
 			}
@@ -393,8 +588,12 @@ public class ChambersFomoPlugin extends Plugin
 		{
 			if (config.showCommonPopup())
 			{
-				popupOverlay.show(new PhantomPopupOverlay.Popup(items, null, Quips.muted(random), value, null,
-					config.commonPopupSeconds() * 1000, ChambersFomoConfig.FomoSound.NONE));
+				int ms = pendingTaunt == null ? config.commonPopupSeconds() * 1000
+					: Math.max(config.commonPopupSeconds() * 1000, TAUNT_POPUP_MS);
+				PhantomPopupOverlay.Popup popup = new PhantomPopupOverlay.Popup(items, null, Quips.muted(random), value, null,
+					ms, ChambersFomoConfig.FomoSound.NONE);
+				popup.taunt = pendingTaunt;
+				popupOverlay.show(popup);
 			}
 			return;
 		}
@@ -408,14 +607,14 @@ public class ChambersFomoPlugin extends Plugin
 				headline = l;
 			}
 		}
-		String quip = Quips.forLoot(headline, random);
+		String quip = roll.reset ? Quips.reset(headline, random) : Quips.forLoot(headline, random);
 		if (config.chatMessages())
 		{
 			for (Loot l : hyped)
 			{
 				chat(new ChatMessageBuilder()
 					.append(ChatColorType.HIGHLIGHT).append(CHAT_PREFIX)
-					.append(ChatColorType.NORMAL).append("That layout would have given you ")
+					.append(ChatColorType.NORMAL).append(whatWouldHave(roll))
 					.append(Color.MAGENTA, l.getDisplayName())
 					.append(ChatColorType.NORMAL).append(" (" + priceText(l) + "). " + (l == headline ? quip : ""))
 					.build());
@@ -423,9 +622,10 @@ public class ChambersFomoPlugin extends Plugin
 		}
 		if (config.showPopup())
 		{
-			String footer = layout != null ? "Rerolled: " + layout : "Rerolled layout";
-			popupOverlay.show(new PhantomPopupOverlay.Popup(
-				items, headline, quip, value, footer, config.popupSeconds() * 1000, config.sound()));
+			PhantomPopupOverlay.Popup popup = new PhantomPopupOverlay.Popup(
+				items, headline, quip, value, footerFor(roll), config.popupSeconds() * 1000, config.sound());
+			popup.taunt = pendingTaunt;
+			popupOverlay.show(popup);
 		}
 	}
 
@@ -468,9 +668,9 @@ public class ChambersFomoPlugin extends Plugin
 	}
 
 	/** Shows the brief common-loot chest. */
-	private void showCommonChest(List<FomoData.Drop> common)
+	private void showCommonChest(List<FomoData.Drop> common, String quip, PhantomPopupOverlay.Taunt taunt)
 	{
-		if (common.isEmpty() || !config.showCommonPopup())
+		if (common.isEmpty() || (!config.showCommonPopup() && taunt == null))
 		{
 			return;
 		}
@@ -481,9 +681,14 @@ public class ChambersFomoPlugin extends Plugin
 			total += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
 			items.add(new int[]{drop.item.getItemId(), drop.quantity});
 		}
-		popupOverlay.show(new PhantomPopupOverlay.Popup(items, null, Quips.common(random),
+		// A laughing boss needs a few seconds to finish its line.
+		int ms = taunt == null ? config.commonPopupSeconds() * 1000
+			: Math.max(config.commonPopupSeconds() * 1000, TAUNT_POPUP_MS);
+		PhantomPopupOverlay.Popup popup = new PhantomPopupOverlay.Popup(items, null, quip,
 			"Value: " + QuantityFormatter.quantityToStackSize(total) + " gp", null,
-			config.commonPopupSeconds() * 1000, ChambersFomoConfig.FomoSound.NONE));
+			ms, ChambersFomoConfig.FomoSound.NONE);
+		popup.taunt = taunt;
+		popupOverlay.show(popup);
 	}
 
 	private static int rank(Loot loot)
@@ -599,17 +804,7 @@ public class ChambersFomoPlugin extends Plugin
 		for (int i = data.history.size() - 1; i >= 0; i--)
 		{
 			FomoData.Roll roll = data.history.get(i);
-			long gp = 0;
-			for (Loot loot : roll.loot)
-			{
-				gp += priceOf(loot);
-			}
-			for (FomoData.Drop drop : roll.common)
-			{
-				gp += (long) itemManager.getItemPrice(drop.item.getItemId()) * drop.quantity;
-			}
-			roll.xp = RegretSkill.xpForRoll(RegretSkill.levelFor(total), gp,
-				!roll.loot.isEmpty(), roll.loot.contains(Loot.OLMLET), -1);
+			roll.xp = xpFor(roll, RegretSkill.levelFor(total), -1);
 			total += roll.xp;
 		}
 		data.xp = Math.min(RegretSkill.MAX_XP, total);
@@ -648,10 +843,13 @@ public class ChambersFomoPlugin extends Plugin
 		{
 			commonPrices.put(loot, (long) itemManager.getItemPrice(loot.getItemId()));
 		}
-		double chance = LootSimulator.chanceOfYourPurple(config.personalPoints(), config.teamPoints());
+		boolean cm = config.challengeMode();
+		double chance = cm
+			? LootSimulator.chanceOfYourPurple(config.cmPersonalPoints(), config.cmTeamPoints())
+			: LootSimulator.chanceOfYourPurple(config.personalPoints(), config.teamPoints());
 		boolean loaded = profileLoaded;
 		FomoPanel.Session session = new FomoPanel.Session(sessionStart, sessionXp, sessionRerolls);
-		SwingUtilities.invokeLater(() -> p.update(copy, prices, commonPrices, chance, loaded, session));
+		SwingUtilities.invokeLater(() -> p.update(copy, prices, commonPrices, chance, cm, loaded, session));
 	}
 
 	private long priceOf(Loot loot)

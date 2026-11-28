@@ -66,6 +66,36 @@ final class Quips
 		"Xeric thanks you for your donation.",
 	};
 
+	/** For raids that were started and then reset. */
+	private static final String[] RESET = {
+		"Bad Tekton? Tekton wasn't the problem.",
+		"You reset the run. The loot did not reset with you.",
+		"Ouuuuu sorry, this run actually wasn't for you..",
+		"Off PB pace. Way off purple pace now.",
+		"That Tekton was fine. You just didn't believe in it.",
+		"Left the chat, left the loot.",
+		"The timer stopped. The regret didn't.",
+		"Speedrunners reset runs. Runs reset speedrunners.",
+		"Should've just finished it. Olm was right there. Kind of.",
+		"A slow run with a purple is still a purple. Was.",
+		"Reset for the PB, lost the drop. Classic.",
+		"Your splits looked bad. Your loot looked great.",
+	};
+
+	private static final String[] RESET_MEGA = {
+		"You reset a TWISTED BOW run. For a split.",
+		"Imagine telling your clan you reset a tbow for a Tekton.",
+		"The run was slow. The bow was fast. Gone.",
+	};
+
+	private static final String[] RESET_COMMON = {
+		"Reset the run, kept nothing.",
+		"Not even the herbs survived the reset.",
+		"Reset. Again.",
+		"The chest stays shut for quitters.",
+		"Bad split, worse loot. Also not yours.",
+	};
+
 	/** For rare items the player turned off: they still dropped, just without the fanfare. */
 	private static final String[] MUTED = {
 		"You said you didn't care about this one. Sure.",
@@ -82,6 +112,17 @@ final class Quips
 	static String common(Random random)
 	{
 		return COMMON[random.nextInt(COMMON.length)];
+	}
+
+	static String reset(Loot headline, Random random)
+	{
+		String[] lines = headline != null && headline.getTier() == Loot.Tier.MEGA && random.nextBoolean() ? RESET_MEGA : RESET;
+		return lines[random.nextInt(lines.length)];
+	}
+
+	static String resetCommon(Random random)
+	{
+		return RESET_COMMON[random.nextInt(RESET_COMMON.length)];
 	}
 
 	private Quips()

@@ -30,19 +30,64 @@ public interface ChambersFomoConfig extends Config
 	String popupSection = "popup";
 
 	@ConfigSection(
+		name = "Resets",
+		description = "Speedrun resets: raids you started and left before the end",
+		position = 2
+	)
+	String resetSection = "resets";
+
+	@ConfigSection(
 		name = "Rare item popups",
 		description = "Choose which rare items get the big glowing popup, sound and chat message. Unticked items still drop at their real rate and still count in your stats, but only show in the small quiet chest.",
-		position = 2,
+		position = 3,
 		closedByDefault = true
 	)
 	String rareSection = "rare";
 
 	@ConfigItem(
-		keyName = "personalPoints",
-		name = "Your points",
-		description = "The points you would have finished the raid with. Deathless is assumed.",
+		keyName = "challengeMode",
+		name = "Challenge Mode odds",
+		description = "Roll on the Challenge Mode table (prayer scrolls are rarer) and add the Twisted ancestral colour kit (1/75) and Metamorphic dust (1/400), as if every run beat the target time. Raids the game reports as Challenge Mode always use these odds.",
 		section = oddsSection,
 		position = 0
+	)
+	default boolean challengeMode()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "cmPersonalPoints",
+		name = "Your CM points",
+		description = "Your points at the end of a deathless Challenge Mode. A solo CM finishes around 60,000. In a team, put your own share here and the team's total below.",
+		section = oddsSection,
+		position = 1
+	)
+	@Range(min = 0, max = 1_000_000)
+	default int cmPersonalPoints()
+	{
+		return 60_000;
+	}
+
+	@ConfigItem(
+		keyName = "cmTeamPoints",
+		name = "CM team points",
+		description = "The whole team's Challenge Mode points. Leave at 0 for solo. A trio is usually about three times your own points.",
+		section = oddsSection,
+		position = 2
+	)
+	@Range(min = 0, max = 5_000_000)
+	default int cmTeamPoints()
+	{
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "personalPoints",
+		name = "Your normal points",
+		description = "Your points at the end of a deathless normal raid, used when Challenge Mode odds are off and the raid is not a Challenge Mode",
+		section = oddsSection,
+		position = 3
 	)
 	@Range(min = 0, max = 1_000_000)
 	default int personalPoints()
@@ -52,10 +97,10 @@ public interface ChambersFomoConfig extends Config
 
 	@ConfigItem(
 		keyName = "teamPoints",
-		name = "Team points",
-		description = "The whole team's points. Leave at 0 for solo raids.",
+		name = "Normal team points",
+		description = "The whole team's points in a normal raid. Leave at 0 for solo.",
 		section = oddsSection,
-		position = 1
+		position = 4
 	)
 	@Range(min = 0, max = 5_000_000)
 	default int teamPoints()
@@ -64,15 +109,40 @@ public interface ChambersFomoConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "challengeMode",
-		name = "Challenge Mode",
-		description = "Also roll the Twisted ancestral colour kit (1/75) and Metamorphic dust (1/400), as if every run were timed",
+		keyName = "pointsVariation",
+		name = "Points variation",
+		description = "Each roll's points land anywhere up to this much above or below your points, like real runs do. 2,000 with 30,000 points means 28,000 to 32,000. Team points move by the same share. The average odds stay the same; 0 turns it off.",
 		section = oddsSection,
-		position = 2
+		position = 5
 	)
-	default boolean challengeMode()
+	@Range(min = 0, max = 100_000)
+	default int pointsVariation()
 	{
-		return false;
+		return 0;
+	}
+
+	@ConfigItem(
+		keyName = "rollResets",
+		name = "Roll reset raids",
+		description = "When you leave a raid after it has begun without finishing it (you reset the run after a bad Tekton, or left the chat), roll what finishing it deathless would have given you. Resets give a bit more Regret XP than rerolls.",
+		section = resetSection,
+		position = 0
+	)
+	default ResetMode rollResets()
+	{
+		return ResetMode.CHALLENGE_MODE;
+	}
+
+	@ConfigItem(
+		keyName = "bossTaunts",
+		name = "Boss taunts",
+		description = "After a Challenge Mode reset, a tiny version of the boss whose room you were in turns up next to the chest to laugh at you. Only for Challenge Mode resets.",
+		section = resetSection,
+		position = 1
+	)
+	default boolean bossTaunts()
+	{
+		return true;
 	}
 
 	@ConfigItem(
@@ -352,6 +422,22 @@ public interface ChambersFomoConfig extends Config
 	default boolean rareKit()
 	{
 		return true;
+	}
+
+	@RequiredArgsConstructor
+	enum ResetMode
+	{
+		CHALLENGE_MODE("Challenge Mode only"),
+		ALL("Every raid"),
+		OFF("Off");
+
+		private final String label;
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
 	}
 
 	@Getter

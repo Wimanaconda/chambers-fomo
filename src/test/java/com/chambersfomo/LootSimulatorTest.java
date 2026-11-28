@@ -133,4 +133,11 @@ public class LootSimulatorTest
 		assertEquals(1, CommonLoot.DARK_RELIC.quantity(30_000));
 		assertEquals(65535, CommonLoot.PURE_ESSENCE.quantity(131_071));
 	}
+
+	@Test
+	public void soloChallengeModeAt60kPoints()
+	{
+		// 60,000 / 8,676 = 6.92% for one solo CM.
+		assertEquals(0.0692, LootSimulator.chanceOfYourPurple(60_000, 0), 0.0001);
+	}
 }

@@ -14,6 +14,25 @@ If it would have given a purple, you get a glowing popup, an in-game bling, and 
 - Leaving the raid without starting it rolls the phantom loot.
 - Logging out inside an unstarted raid is not counted.
 
+## Challenge Mode resets
+
+Speedrunners reset Challenge Modes all the time: a bad Tekton, a slow split, someone leaves the chat. Those runs roll phantom loot too.
+
+- If you leave a raid after "The raid has begun!" and before "Congratulations - your raid is complete!", it counts as a reset and rolls what finishing it deathless would have given you.
+- The **Resets** setting picks which raids count: Challenge Mode only (default), every raid, or off. The game's own Challenge Mode flag decides whether a raid was a CM.
+- The popup and chat say how far into the run you reset, for example "CM reset at 2:14".
+- A reset gives 1.4 times the Regret XP of a reroll, since you sat through part of a run first.
+- The panel counts resets separately from rerolls.
+
+### Boss taunts
+
+After a Challenge Mode reset, a tiny version of the boss whose room you were in turns up next to the chest. It laughs, then says something like "I won't tell anyone that just happened."
+
+- Tektiny for Tekton, Vespina for Vespula, Vanguard for the Vanguards, Vasa Minirio for Vasa and Puppadile for the Muttadiles. Olmlet covers every other room.
+- If you died before resetting, Tektiny comes enraged, Vespina comes flying, and they have meaner lines.
+- The room is the nearest boss you were close to, and it also shows in the popup footer and the panel ("CM reset at 2:14 in Tekton").
+- Only real Challenge Modes get taunts. Turn them off with "Boss taunts" in the Resets settings.
+
 ## The odds
 
 The plugin uses the published rates from the OSRS wiki's Ancient chest page, including the 12 August 2026 reweight:
@@ -24,9 +43,13 @@ The plugin uses the published rates from the OSRS wiki's Ancient chest page, inc
 - The Challenge Mode table is out of 56, with prayer scrolls at 12 each.
 - Olmlet: 1/53 for each unique you receive.
 - Without a unique, you get two different items from the 33-item common table (runes, arrows, herbs, ores, gems, planks and more). The quantity scales with your points up to 131,071. You also have a 1/12 chance of an elite clue.
-- Challenge Mode (optional): a Twisted ancestral colour kit at 1/75 and Metamorphic dust at 1/400, as if every run were timed.
+- Challenge Mode: a Twisted ancestral colour kit at 1/75 and Metamorphic dust at 1/400, as if every run beat the target time.
 
-Set your usual points (and team points, for team raids) in the plugin settings. The default is 30,000 points solo, which is about 1 purple in 29 raids.
+**Challenge Mode odds** are on by default, so rerolls use the CM table and CM points. Turn them off if you reroll normal raids. Raids the game reports as Challenge Mode always use CM odds.
+
+Challenge Mode and normal raids have their own points settings. The defaults are solo: 60,000 points for a CM (about 1 purple in 14) and 30,000 for a normal raid (about 1 in 29). For a team, set your own points and the team's total.
+
+**Points variation** (off by default) makes each roll land anywhere up to that many points above or below your setting, like real runs. For example, 30,000 with a variation of 2,000 gives 28,000 to 32,000. The team total moves by the same share. Purple chance rises in a straight line with points, so the average odds don't change; each roll just gets its own number, shown in the popup footer and the panel.
 
 "GP left behind" counts purples and common loot at current GE prices. Untradeables (pet, dark relic, torn prayer scroll, clue) count as 0.
 
@@ -49,7 +72,7 @@ Every reroll trains **Regret**, a fake skill that uses the real XP table (99 at 
 - Rerolling faster than once every 27 seconds gives proportionally less XP, so spamming can't beat the rate for your level.
 - At max rates: level 50 in about 4.5 hours, 70 in about 21, 92 in about 133, and 99 in about 252.
 - Fake XP drops float up by the XP orb, and level-ups get a game-style chat message.
-- The panel shows your level, progress to the next level, and this session's XP/hr and rerolls/hr.
+- The panel shows your level, progress to the next level, and this session's XP/hr and rolls/hr (rerolls and resets).
 
 ## The popup
 

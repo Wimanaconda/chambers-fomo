@@ -81,4 +81,13 @@ public class RegretSkillTest
 		}
 		assertTrue("hours to 99: " + hours, hours > 230 && hours < 280);
 	}
+
+	@Test
+	public void resetsGiveABitMoreThanRerolls()
+	{
+		assertEquals(574, RegretSkill.xpForReset(99, 50_000_000, false, false, -1));
+		assertTrue(RegretSkill.xpForReset(50, 0, false, false, -1) > RegretSkill.xpForRoll(50, 0, false, false, -1));
+		// A reset seconds after the last roll is still throttled.
+		assertTrue(RegretSkill.xpForReset(99, 0, false, false, 5) < RegretSkill.xpForRoll(99, 0, false, false, -1));
+	}
 }

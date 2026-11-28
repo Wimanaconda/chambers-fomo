@@ -14,8 +14,10 @@ class FomoData
 	/** Rerolled layouts that got a phantom loot roll. */
 	int rerolls;
 
-	/** Raids the player actually started (no phantom roll for those). */
+	/** Raids the player actually started (no reroll roll for those). */
 	int raidsStarted;
+	/** Started raids left before the end, which got a phantom roll of their own. */
+	int resets;
 	/** Rerolls since the last phantom purple. */
 	int rollsSinceLastPurple;
 	/** The worst miss so far, in gp at the time it happened. */
@@ -43,6 +45,16 @@ class FomoData
 		List<Drop> common = new ArrayList<>();
 		/** Regret XP this reroll gave. */
 		long xp;
+		/** A raid that had begun and was left before the end, rather than a reroll. */
+		boolean reset;
+		/** Rolled on the Challenge Mode table. */
+		boolean cm;
+		/** For resets: seconds from the start of the raid to leaving it. */
+		int runSeconds;
+		/** For resets: the room you were last near, or null if unknown. */
+		String room;
+		/** Your points for this roll when points variation is on, else 0. */
+		int points;
 	}
 
 	static class Drop
@@ -59,7 +71,14 @@ class FomoData
 
 	void add(Roll roll)
 	{
-		rerolls++;
+		if (roll.reset)
+		{
+			resets++;
+		}
+		else
+		{
+			rerolls++;
+		}
 		if (roll.loot.isEmpty())
 		{
 			rollsSinceLastPurple++;
